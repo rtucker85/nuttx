@@ -121,6 +121,7 @@
 #define _FUSEIOCBASE    (0x4e00) /* FUSE modules ioctl commands */
 #define _RPTUNBASE      (0x5000) /* Remote processor tunneling ioctl commands */
 #define _VIRTIOBASE     (0x5100) /* VirtIO ioctl commands */
+#define _SLGIOCBASE     (0x5400) /* Renesas GreenPAK SLG46826 ioctl commands */
 #define _WLIOCBASE      (0x8b00) /* Wireless modules ioctl network commands */
 #define _DMABUFBASE     (0x8d00) /* DMA-Buf modules ioctl commands */
 
@@ -883,6 +884,11 @@
 
 #define _OCUIOCVALID(c)       (_IOC_TYPE(c)==_OCUIOCBASE)
 #define _OCUIOC(nr)           _IOC(_OCUIOCBASE,nr)
+
+/* Renesas GreenPAK SLG46826 driver ioctl definitions ***********************/
+
+#define _SLGIOCVALID(c)       (_IOC_TYPE(c)==_SLGIOCBASE)
+#define _SLGIOC(nr)           _IOC(_SLGIOCBASE,nr)
 
 /* Rptun drivers ************************************************************/
 
