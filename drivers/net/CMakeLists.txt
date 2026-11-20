@@ -152,6 +152,10 @@ if(CONFIG_NET)
     if(CONFIG_NET_PHY_MICROCHIP_KSZ9131)
       list(APPEND SRCS phy/microchip/ksz9131.c)
     endif()
+
+    if(CONFIG_NET_PHY_TI_DP83869)
+      list(APPEND SRCS phy/ti/dp83869.c)
+    endif()
   endif()
 
   target_sources(drivers PRIVATE ${SRCS})

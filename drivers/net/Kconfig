@@ -921,6 +921,34 @@ config NET_PHY_MICROCHIP_KSZ9131
 		including the RGMII clock/pad skews, the internal RXC/TXC delay
 		DLLs and a maximum advertised speed.  Board data is passed as a
 		struct ksz9131_config_s with ksz9131_set_config().
+config NET_PHY_TI_DP83869
+	bool "TI DP83869 Gigabit PHY"
+	default n
+	select MDIO_CLAUSE_45
+	---help---
+		Support for the TI DP83869HM in RGMII-to-copper mode, including
+		its RGMII clock delays.  Its extended registers are reached
+		through Clause 45 over Clause 22, hence MDIO_CLAUSE_45.
+
+if NET_PHY_TI_DP83869
+
+config NET_PHY_TI_DP83869_TX_DELAY_PS
+	int "RGMII TX clock delay (ps)"
+	default 2000
+	range 250 4000
+	---help---
+		The delay the PHY adds to the TX clock with
+		PHY_INTERFACE_RGMII_ID or _TXID, in 250 ps steps.
+
+config NET_PHY_TI_DP83869_RX_DELAY_PS
+	int "RGMII RX clock delay (ps)"
+	default 2000
+	range 250 4000
+	---help---
+		The delay the PHY adds to the RX clock with
+		PHY_INTERFACE_RGMII_ID or _RXID, in 250 ps steps.
+
+endif # NET_PHY_TI_DP83869
 
 endif # NET_PHYLIB
 
