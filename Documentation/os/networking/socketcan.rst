@@ -202,8 +202,6 @@ kernel. TX waits up to 15000 ms for a Flow Control frame after a First Frame
 (N_Bs); RX waits up to 1000 ms for Consecutive Frames after a First Frame
 (N_Cr).
 
-RPMsg CAN
-=========
 
 Exposes a remote CAN controller as a local SocketCAN interface over RPMsg,
 using the generic net rpmsg driver.
@@ -215,3 +213,14 @@ side that owns the bus bridges a local SocketCAN interface with
 
 The remote bus follows the client interface: bringing the client up or down
 brings the far interface up or down with it.
+=======
+The sender honors every Flow Control the receiver may send. STmin values
+0x00-0x7F are milliseconds and 0xF1-0xF9 are 100-900 us; a reserved value
+counts as 127 ms. A WAIT status starts the N_Bs wait again. An overflow
+status ends the transfer with ``EMSGSIZE``, and a reserved status or a Flow
+Control shorter than 3 bytes with ``EBADMSG``; ``send`` returns the error
+with ``CAN_ISOTP_WAIT_TX_DONE``. This receiver never sends WAIT, so
+``wftmax`` in ``CAN_ISOTP_RECV_FC`` is accepted and not used.
+
+RPMsg CAN
+==
