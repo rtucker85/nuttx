@@ -25,20 +25,26 @@ if(EXISTS ${VERSION_H})
   return()
 endif()
 
-execute_process(
-  COMMAND git -C ${NUTTX_DIR} describe --match "nuttx-*"
-  WORKING_DIRECTORY ${NUTTX_DIR}
-  ERROR_VARIABLE NUTTX_ERROR
-  OUTPUT_VARIABLE NUTTX_VERSION
-  RESULT_VARIABLE VERSION_STATUS
-  OUTPUT_STRIP_TRAILING_WHITESPACE)
+# -DNUTTX_VERSION=x.y.z gives the version, as tools/version.sh -v does for make:
+# a checkout without the nuttx-* tags (a fork, a shallow clone) has no other way
+# to know it.
 
-if(${VERSION_STATUS} AND NOT ${VERSION_STATUS} EQUAL 0)
-  set(NUTTX_VERSION "0.0.0")
-else()
-  string(REPLACE "-" ";" NUTTX_VERSION ${NUTTX_VERSION})
-  list(GET NUTTX_VERSION 1 NUTTX_VERSION)
-  string(STRIP "${NUTTX_VERSION}" NUTTX_VERSION)
+if(NOT NUTTX_VERSION)
+  execute_process(
+    COMMAND git -C ${NUTTX_DIR} describe --match "nuttx-*"
+    WORKING_DIRECTORY ${NUTTX_DIR}
+    ERROR_VARIABLE NUTTX_ERROR
+    OUTPUT_VARIABLE NUTTX_VERSION
+    RESULT_VARIABLE VERSION_STATUS
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+
+  if(${VERSION_STATUS} AND NOT ${VERSION_STATUS} EQUAL 0)
+    set(NUTTX_VERSION "0.0.0")
+  else()
+    string(REPLACE "-" ";" NUTTX_VERSION ${NUTTX_VERSION})
+    list(GET NUTTX_VERSION 1 NUTTX_VERSION)
+    string(STRIP "${NUTTX_VERSION}" NUTTX_VERSION)
+  endif()
 endif()
 
 string(REPLACE "." ";" NUTTX_CHECK_VERSION ${NUTTX_VERSION})
