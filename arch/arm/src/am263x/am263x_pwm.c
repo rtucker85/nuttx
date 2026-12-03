@@ -31,8 +31,12 @@
  * change of time-base divider takes effect at once.
  *
  * SOCA and SOCB come from the event-trigger block (ETSEL, ETSOCPS); see
- * am263x_pwm_socconfig().  Trip zones, dead band, high resolution and
- * the sync chain are left at their reset state: off.
+ * am263x_pwm_socconfig() and, for applications, AM263X_PWMIOC_SETSOC and
+ * GETSOC in <arch/chip/pwm.h>.  The compare-based SOCs (POSITION, DELAY,
+ * MID_DUTY) use CMPC (SOCA) or CMPD (SOCB), which load at once, and are
+ * worked out again at every start(): frequency and duty changes.  Trip
+ * zones, dead band, high resolution and the sync chain are left at their
+ * reset state: off.
  */
 
 /****************************************************************************
@@ -47,6 +51,7 @@
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <fixedmath.h>
 #include <nuttx/arch.h>
@@ -91,6 +96,10 @@ struct am263x_epwm_s
   uint32_t  frequency;                    /* Current frequency, Hz */
   uint16_t  tbdiv;                        /* TBCTL HSPCLKDIV and CLKDIV */
   uint16_t  prd;                          /* TBPRD */
+  uint32_t  div;                          /* TBCLK = SYSCLK / div */
+  uint32_t  cmp[2];                       /* Outputs' duty in ticks,
+                                           * 0 to prd + 1 */
+  uint16_t  soccmp[2];                    /* CMPC, CMPD as last set */
   uint8_t   dcpol[EPWM_NOUTPUTS];         /* Idle level, PWM_DCPOL_* */
   struct am263x_epwm_soc_s soc[2];        /* SOCA, SOCB */
 };
@@ -198,6 +207,40 @@ static int epwm_timebase(uint32_t frequency, FAR uint16_t *tbdiv,
 }
 
 /****************************************************************************
+ * Name: epwm_divider
+ *
+ * Description:
+ *   The time-base divider that TBCTL's HSPCLKDIV and CLKDIV fields give.
+ *
+ ****************************************************************************/
+
+static uint32_t epwm_divider(uint16_t tbdiv)
+{
+  uint32_t hsp = (tbdiv & EPWM_TBCTL_HSPCLKDIV_MASK) >>
+                 EPWM_TBCTL_HSPCLKDIV_SHIFT;
+  uint32_t clk = (tbdiv & EPWM_TBCTL_CLKDIV_MASK) >>
+                 EPWM_TBCTL_CLKDIV_SHIFT;
+
+  return (1u << clk) * (hsp == 0 ? 1 : 2 * hsp);
+}
+
+/****************************************************************************
+ * Name: epwm_delayticks
+ *
+ * Description:
+ *   A delay in time-base ticks at the current divider, rounded.
+ *
+ ****************************************************************************/
+
+static uint64_t epwm_delayticks(FAR struct am263x_epwm_s *priv,
+                                uint32_t delay_ns)
+{
+  uint64_t den = (uint64_t)priv->div * 1000000000ull;
+
+  return ((uint64_t)delay_ns * AM263X_SYSCLK_FREQUENCY + den / 2) / den;
+}
+
+/****************************************************************************
  * Name: epwm_force
  *
  * Description:
@@ -253,6 +296,8 @@ static void epwm_output(FAR struct am263x_epwm_s *priv, int out,
                                        EPWM_AQCTL_CBU_SHIFT)));
 
   cmp = ((uint64_t)chan->duty * (priv->prd + 1) + b16HALF) >> 16;
+  priv->cmp[out] = cmp > priv->prd ? priv->prd + 1u : cmp;
+
   if (cmp == 0)
     {
       epwm_force(priv, out, activelow ? EPWM_AQCSFRC_HIGH :
@@ -357,15 +402,44 @@ static void epwm_applysoc(FAR struct am263x_epwm_s *priv, int soc)
         break;
 
       case AM263X_EPWM_SOC_POSITION:
+      case AM263X_EPWM_SOC_DELAY:
+      case AM263X_EPWM_SOC_MID_DUTY:
+        if (cfg->event == AM263X_EPWM_SOC_POSITION)
+          {
+            cmp = ((uint64_t)cfg->position * (priv->prd + 1) + b16HALF) >>
+                  16;
+          }
+        else if (cfg->event == AM263X_EPWM_SOC_DELAY)
+          {
+            uint64_t ticks = epwm_delayticks(priv, cfg->delay_ns);
 
-        /* CMPC up for SOCA, CMPD up for SOCB.  CMPC and CMPD load at
-         * once (CMPCTL2, set in setup()).
-         */
+            cmp = ticks > priv->prd ? priv->prd : (uint32_t)ticks;
+          }
+        else if (priv->cmp[0] == 0 || priv->cmp[0] > priv->prd)
+          {
+            cmp = (priv->prd + 1) / 2;
+          }
+        else
+          {
+            cmp = priv->cmp[0] / 2;
+          }
 
-        cmp = ((uint64_t)cfg->position * (priv->prd + 1) + b16HALF) >> 16;
         if (cmp > priv->prd)
           {
             cmp = priv->prd;
+          }
+
+        priv->soccmp[soc] = cmp;
+
+        /* CMPC up for SOCA, CMPD up for SOCB.  CMPC and CMPD load at
+         * once (CMPCTL2, set in setup()).  A compare of 0 is the zero
+         * event itself.
+         */
+
+        if (cmp == 0)
+          {
+            sel = EPWM_SOCSEL_ZERO;
+            break;
           }
 
         epwm_putreg(priv, soc == AM263X_EPWM_SOCA ? AM263X_EPWM_CMPC :
@@ -520,6 +594,7 @@ static int epwm_start(FAR struct pwm_lowerhalf_s *dev,
 
       priv->tbdiv     = tbdiv;
       priv->prd       = prd;
+      priv->div       = epwm_divider(tbdiv);
       priv->frequency = info->frequency;
     }
 
@@ -596,9 +671,27 @@ static int epwm_stop(FAR struct pwm_lowerhalf_s *dev)
 static int epwm_ioctl(FAR struct pwm_lowerhalf_s *dev, int cmd,
                       unsigned long arg)
 {
-  UNUSED(dev);
-  UNUSED(arg);
-  return -ENOTTY;
+  FAR struct am263x_epwm_socioc_s *ioc =
+    (FAR struct am263x_epwm_socioc_s *)arg;
+  int ret;
+
+  switch (cmd)
+    {
+      case AM263X_PWMIOC_SETSOC:
+        if (ioc == NULL)
+          {
+            return -EINVAL;
+          }
+
+        ret = am263x_pwm_socconfig(dev, ioc->soc, &ioc->config);
+        return ret < 0 ? ret : am263x_pwm_socinfo(dev, ioc);
+
+      case AM263X_PWMIOC_GETSOC:
+        return ioc == NULL ? -EINVAL : am263x_pwm_socinfo(dev, ioc);
+
+      default:
+        return -ENOTTY;
+    }
 }
 
 /****************************************************************************
@@ -650,7 +743,7 @@ int am263x_pwm_socconfig(FAR struct pwm_lowerhalf_s *dev, int soc,
 
   if (priv == NULL || config == NULL ||
       (soc != AM263X_EPWM_SOCA && soc != AM263X_EPWM_SOCB) ||
-      config->event > AM263X_EPWM_SOC_POSITION ||
+      config->event > AM263X_EPWM_SOC_MID_DUTY ||
       config->prescale < 1 || config->prescale > 15 ||
       config->position > b16ONE)
     {
@@ -659,10 +752,107 @@ int am263x_pwm_socconfig(FAR struct pwm_lowerhalf_s *dev, int soc,
 
   flags = spin_lock_irqsave(&g_epwm_lock);
 
+  if (priv->running && config->event == AM263X_EPWM_SOC_DELAY &&
+      epwm_delayticks(priv, config->delay_ns) > priv->prd)
+    {
+      spin_unlock_irqrestore(&g_epwm_lock, flags);
+      return -ERANGE;
+    }
+
   priv->soc[soc] = *config;
   if (priv->running)
     {
       epwm_applysoc(priv, soc);
+    }
+
+  spin_unlock_irqrestore(&g_epwm_lock, flags);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: am263x_pwm_socinfo
+ ****************************************************************************/
+
+int am263x_pwm_socinfo(FAR struct pwm_lowerhalf_s *dev,
+                       FAR struct am263x_epwm_socioc_s *info)
+{
+  FAR struct am263x_epwm_s *priv = (FAR struct am263x_epwm_s *)dev;
+  FAR const struct am263x_epwm_soc_s *cfg;
+  irqstate_t flags;
+  uint64_t ticks;
+  uint8_t soc;
+
+  if (priv == NULL || info == NULL ||
+      (info->soc != AM263X_EPWM_SOCA && info->soc != AM263X_EPWM_SOCB))
+    {
+      return -EINVAL;
+    }
+
+  soc = info->soc;
+  memset(info, 0, sizeof(*info));
+  info->soc = soc;
+
+  flags = spin_lock_irqsave(&g_epwm_lock);
+
+  cfg          = &priv->soc[soc];
+  info->config = *cfg;
+  info->at_ns  = UINT32_MAX;
+
+  if (priv->running)
+    {
+      info->running   = 1;
+      info->frequency = priv->frequency;
+      info->tick_ps   = (uint32_t)(((uint64_t)priv->div *
+                                    1000000000000ull +
+                                    AM263X_SYSCLK_FREQUENCY / 2) /
+                                   AM263X_SYSCLK_FREQUENCY);
+      info->period    = priv->prd + 1;
+
+      switch (cfg->event)
+        {
+          case AM263X_EPWM_SOC_ZERO:
+            ticks = 0;
+            break;
+
+          case AM263X_EPWM_SOC_PERIOD:
+            ticks = priv->prd;
+            break;
+
+          case AM263X_EPWM_SOC_DUTY_A:
+            ticks = priv->cmp[0];
+            break;
+
+          case AM263X_EPWM_SOC_DUTY_B:
+            ticks = priv->cmp[1];
+            break;
+
+          case AM263X_EPWM_SOC_POSITION:
+          case AM263X_EPWM_SOC_DELAY:
+          case AM263X_EPWM_SOC_MID_DUTY:
+            /* The register itself, as a check on what was programmed;
+             * 0 means the zero event was used instead.
+             */
+
+            info->compare = epwm_getreg(priv, soc == AM263X_EPWM_SOCA ?
+                                              AM263X_EPWM_CMPC :
+                                              AM263X_EPWM_CMPD);
+            if (priv->soccmp[soc] == 0)
+              {
+                info->compare = 0;
+              }
+
+            ticks = info->compare;
+            break;
+
+          default:
+            ticks = UINT64_MAX;
+            break;
+        }
+
+      if (ticks != UINT64_MAX)
+        {
+          info->at_ns = (uint32_t)((ticks * info->tick_ps + 500) / 1000);
+        }
     }
 
   spin_unlock_irqrestore(&g_epwm_lock, flags);

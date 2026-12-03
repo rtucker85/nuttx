@@ -58,6 +58,11 @@ optional CONFIG1-4 for each device, and optional callbacks:
 * ``drvoff``: the DRVOFF pin of one device.
 * ``in``: the IN pin of one device, as a PWM (frequency, duty) or a level.
 * ``nfault``: the chain's shared nFAULT.
+* ``ioctl``: any ioctl the driver doesn't know, with the device's index,
+  called with the chain locked.  For example, on the AM263x the board takes
+  ``AM263X_PWMIOC_SETSOC`` and ``GETSOC`` (``<arch/chip/pwm.h>``) on
+  ``/dev/hbN``, the timing of the ADC conversion that the IN pin's PWM
+  starts.
 
 Without ``drvoff`` and ``in`` the outputs are controlled through SPI_IN
 alone.  With them, the driver drives the pins and SPI_IN together, so the
@@ -94,6 +99,8 @@ ioctls
 * ``DRV8145IOC_SLEEP``: the whole chain to sleep (1), or awake and set up
   again (0).  ``-ENOTSUP`` without the board's ``sleep``.
 * ``DRV8145IOC_REINIT``: set the chain up again.
+* Anything else goes to the board's ``ioctl``, or fails with ``-ENOTTY``.
+* A PWM at 100% sets S_IN as well as holding IN high, as ``high`` does.
 
 Not supported
 =============
