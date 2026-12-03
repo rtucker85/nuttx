@@ -199,6 +199,97 @@ endmenu # Default configuration
 
 endif # MOTOR_DRV8145
 
+config MOTOR_FBRIDGE
+	bool "Full bridge over two half-bridges"
+	default n
+	---help---
+		A full bridge (H-bridge) made of two half-bridges with the load
+		across their outputs, as one character device: signed duty,
+		signed voltage (duty = V / VBAT) or a signed current held by a PI
+		loop in volts, with signed current feedback from each side's
+		high-side current sense.  Brake is the safe state.  The board
+		provides the lower half (the PWMs, the sampling, the half-bridge
+		devices).  See include/nuttx/motor/fbridge.h.
+
+if MOTOR_FBRIDGE
+
+config FBRIDGE_FREQUENCY
+	int "Default PWM frequency, Hz"
+	default 10000
+
+config FBRIDGE_LOOP_DIV
+	int "Default loop: every n PWM periods"
+	default 2
+	range 1 15
+	---help---
+		The current is sampled and the loop runs once every n periods:
+		10 kHz / 2 = a 5 kHz loop by default.
+
+config FBRIDGE_SETTLE_NS
+	int "Default earliest usable sample after the edge, ns"
+	default 26000
+	---help---
+		From the PWM edge to a settled current reading.  On the DRV8145
+		with a 9.6 V/us slew about 25 us; with 1.5 V/us about 45 us.
+		Shorter on-times are estimated, not measured.
+
+config FBRIDGE_MAX_DUTY
+	int "Default maximum duty, %"
+	default 99
+	range 1 100
+
+config FBRIDGE_REVERSE_US
+	int "Default brake before a sign change, us"
+	default 1000
+
+config FBRIDGE_TIMEOUT_MS
+	int "Default watchdog, ms (0: none)"
+	default 200
+
+config FBRIDGE_ILIMIT_MA
+	int "Default current limit, mA (0: none)"
+	default 10000
+
+config FBRIDGE_ILIMIT_US
+	int "Default time over the limit before a fault, us"
+	default 2000
+
+config FBRIDGE_FILTER_HZ
+	int "Default low-pass of the reported current, Hz (0: none)"
+	default 200
+
+config FBRIDGE_KP
+	int "Default current loop kp, mV per A"
+	default 2000
+	---help---
+		The current loop is a PI in volts: V = kp e + ki int(e), duty =
+		V / VBAT.  On a load of resistance R the closed loop settles
+		with a time constant of about (R + kp) / ki; keep kp below about
+		R, as the loop sees each sample a tick late.  The defaults give
+		about 4 ms on 6.2 ohms.
+
+config FBRIDGE_KI
+	int "Default current loop ki, mV per A per s"
+	default 2000000
+
+config FBRIDGE_VMIN_MV
+	int "Default lowest VBAT for voltage and current modes, mV"
+	default 6000
+
+config FBRIDGE_DECIMATE
+	int "Default sample stream: one per n loop ticks"
+	default 5
+
+config FBRIDGE_NSAMPLES
+	int "Sample stream ring buffer, samples"
+	default 64
+
+config FBRIDGE_NPOLLWAITERS
+	int "Number of poll waiters"
+	default 2
+
+endif # MOTOR_FBRIDGE
+
 source "drivers/motor/foc/Kconfig"
 
 endif # MOTOR

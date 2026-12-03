@@ -92,5 +92,17 @@ struct am263x_adc_config_s
 FAR struct adc_dev_s *
 am263x_adc_initialize(int adc, FAR const struct am263x_adc_config_s *config);
 
+/****************************************************************************
+ * Name: am263x_adc_settrigger
+ *
+ * Description:
+ *   Move a scan to another trigger (AM263X_ADC_TRIG_*), from the next one
+ *   on: for a driver that samples in step with whichever PWM is active.
+ *   Safe from an interrupt handler.
+ *
+ ****************************************************************************/
+
+int am263x_adc_settrigger(FAR struct adc_dev_s *dev, uint8_t trigger);
+
 #endif /* CONFIG_AM263X_ADC */
 #endif /* __ARCH_ARM_SRC_AM263X_AM263X_ADC_H */

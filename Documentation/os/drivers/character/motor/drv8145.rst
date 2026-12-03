@@ -99,6 +99,12 @@ ioctls
 * ``DRV8145IOC_SLEEP``: the whole chain to sleep (1), or awake and set up
   again (0).  ``-ENOTSUP`` without the board's ``sleep``.
 * ``DRV8145IOC_REINIT``: set the chain up again.
+* ``DRV8145IOC_CLAIM``: 1 claims the device for this open file, 0 lets it
+  go (as does closing the file).  While a device is claimed, any other
+  file's ``SETCONFIG``, ``SETPARAMS``, ``SETOUTPUT``, ``OLP``,
+  ``DRVOFFTEST`` and ``WRITEREG`` on it, and ``SLEEP`` or ``REINIT`` on
+  the chain, fail with ``-EBUSY``; reads still work.  For a driver that
+  drives the device itself, such as the full bridge (:doc:`fbridge`).
 * Anything else goes to the board's ``ioctl``, or fails with ``-ENOTTY``.
 * A PWM at 100% sets S_IN as well as holding IN high, as ``high`` does.
 

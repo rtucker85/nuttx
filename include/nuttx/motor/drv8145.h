@@ -273,6 +273,16 @@
  *                        keeps the bridge off.  The output must be Hi-Z
  *                        and DRVOFF_SEL OR.
  *                        arg: FAR struct drv8145_drvofftest_s *
+ * DRV8145IOC_CLAIM       Claim the device for this open file (arg 1) or
+ *                        release it (0).  While claimed, every other open
+ *                        file gets -EBUSY from the ioctls that change the
+ *                        output or the configuration (SETOUTPUT,
+ *                        SETCONFIG, SETPARAMS, OLP, DRVOFFTEST, WRITEREG),
+ *                        and from SLEEP and REINIT, which change the whole
+ *                        chain.  Status reads still work.  Closing the
+ *                        file releases it.  For a driver built on top,
+ *                        e.g. a full bridge over two devices.
+ *                        arg: 0 or 1
  */
 
 #define DRV8145IOC_GETSTATUS        _DRV8145IOC(1)
@@ -289,6 +299,7 @@
 #define DRV8145IOC_DRVOFFTEST       _DRV8145IOC(12)
 #define DRV8145IOC_GETPARAMS        _DRV8145IOC(13)
 #define DRV8145IOC_SETPARAMS        _DRV8145IOC(14)
+#define DRV8145IOC_CLAIM            _DRV8145IOC(15)
 
 /****************************************************************************
  * Public Types
