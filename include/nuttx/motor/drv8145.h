@@ -432,6 +432,15 @@ struct drv8145_board_s
   /* The chain's nFAULT: 1 asserted (low), 0 not */
 
   CODE int (*nfault)(FAR const struct drv8145_board_s *board);
+
+  /* Optional: an ioctl the driver doesn't know, on device dev, called
+   * with the chain locked; -ENOTTY if the board doesn't know it either.
+   * For example the timing of an ADC conversion that the PWM on the
+   * device's IN pin starts.
+   */
+
+  CODE int (*ioctl)(FAR const struct drv8145_board_s *board, int dev,
+                    int cmd, unsigned long arg);
 };
 
 /****************************************************************************

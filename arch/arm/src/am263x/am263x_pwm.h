@@ -34,45 +34,17 @@
 #include <fixedmath.h>
 #include <nuttx/timers/pwm.h>
 
+#include <arch/chip/pwm.h>
+
 #ifdef CONFIG_AM263X_EPWM
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* An ePWM's two ADC start-of-conversion outputs.  The ADC takes them as
- * AM263X_ADC_TRIG_EPWM_SOCA(n) and AM263X_ADC_TRIG_EPWM_SOCB(n).
+/* The SOC events, struct am263x_epwm_soc_s and the run-time ioctls are in
+ * <arch/chip/pwm.h>.
  */
-
-#define AM263X_EPWM_SOCA        0
-#define AM263X_EPWM_SOCB        1
-
-/****************************************************************************
- * Public Types
- ****************************************************************************/
-
-/* When in each period an SOC fires.  The counter counts up from 0 to the
- * period; output A (channel 1) is active from 0 to its duty, output B
- * (channel 2) likewise.
- */
-
-enum am263x_epwm_socevent_e
-{
-  AM263X_EPWM_SOC_DISABLED = 0,
-  AM263X_EPWM_SOC_ZERO,         /* start of the period */
-  AM263X_EPWM_SOC_PERIOD,       /* end of the period */
-  AM263X_EPWM_SOC_ZERO_PERIOD,  /* both */
-  AM263X_EPWM_SOC_DUTY_A,       /* end of output A's active part */
-  AM263X_EPWM_SOC_DUTY_B,       /* end of output B's active part */
-  AM263X_EPWM_SOC_POSITION,     /* at a fraction of the period */
-};
-
-struct am263x_epwm_soc_s
-{
-  uint8_t event;                /* enum am263x_epwm_socevent_e */
-  uint8_t prescale;             /* every nth event, 1-15 */
-  ub16_t  position;             /* AM263X_EPWM_SOC_POSITION: 0 to b16ONE */
-};
 
 /****************************************************************************
  * Public Function Prototypes
@@ -98,21 +70,34 @@ FAR struct pwm_lowerhalf_s *am263x_pwminitialize(int pwm);
  * Name: am263x_pwm_socconfig
  *
  * Description:
- *   Set when the ePWM's SOCA or SOCB fires.  The setting is kept and
- *   applied whenever the PWM starts, and at once if it is running.  An SOC
- *   fires only while the PWM runs.
- *
- *   AM263X_EPWM_SOC_POSITION uses CMPC for SOCA and CMPD for SOCB, so the
- *   sample point stays at the same fraction of the period when the
- *   frequency changes.
+ *   Set when the ePWM's SOCA or SOCB fires (enum am263x_epwm_socevent_e).
+ *   The setting is kept and applied whenever the PWM starts, and at once
+ *   if it is running.  An SOC fires only while the PWM runs.
+ *   AM263X_PWMIOC_SETSOC does the same from an application.
  *
  * Returned Value:
- *   Zero on success, -EINVAL for a bad soc or config.
+ *   Zero on success, -EINVAL for a bad soc or config, -ERANGE for a DELAY
+ *   past the period of a running PWM.
  *
  ****************************************************************************/
 
 int am263x_pwm_socconfig(FAR struct pwm_lowerhalf_s *dev, int soc,
                          FAR const struct am263x_epwm_soc_s *config);
+
+/****************************************************************************
+ * Name: am263x_pwm_socinfo
+ *
+ * Description:
+ *   Fill info (info->soc in) with that SOC's setting and where it lands
+ *   with the current frequency and duty, as AM263X_PWMIOC_GETSOC does.
+ *
+ * Returned Value:
+ *   Zero on success, -EINVAL for a bad soc.
+ *
+ ****************************************************************************/
+
+int am263x_pwm_socinfo(FAR struct pwm_lowerhalf_s *dev,
+                       FAR struct am263x_epwm_socioc_s *info);
 
 #endif /* CONFIG_AM263X_EPWM */
 #endif /* __ARCH_ARM_SRC_AM263X_AM263X_PWM_H */
