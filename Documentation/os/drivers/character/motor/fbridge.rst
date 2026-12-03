@@ -108,13 +108,13 @@ Lower half
 calls ``fbridge_tick()`` once per loop from its sampling interrupt and
 ``fbridge_hwfault()`` from a fault interrupt.
 
-kart-dev
-========
+Example: AM263x with two DRV8145s
+=================================
 
-``boards/kart-dev/src/am263x_fbridge.c`` registers ``/dev/fbridge0`` over
-the two DRV8145s (``/dev/hb0`` side A, ``/dev/hb1`` side B).  While open it
-claims both half-bridges (``DRV8145IOC_CLAIM``: their output changes return
-``EBUSY``), runs them in PWM mode with only the ePWM compares changing, and
-triggers the MCU ADCs from the ePWMs' SOCA (``AM263X_EPWM_SOC_MID_DUTY``
-with the settle floor).  VBAT's ADC moves to whichever ePWM is switching.
-The NSH command ``fb`` drives and watches it.
+A lower half for two DRV8145 half-bridges on an AM263x can claim both
+devices while open (``DRV8145IOC_CLAIM``: their output changes return
+``EBUSY``), run them in PWM mode so that only the ePWM compares change,
+and trigger the MCU ADCs from the ePWMs' SOCA
+(``AM263X_EPWM_SOC_MID_DUTY`` with the settle floor), moving the supply
+voltage's ADC to whichever ePWM is switching
+(``am263x_adc_settrigger()``).
