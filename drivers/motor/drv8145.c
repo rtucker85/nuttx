@@ -1504,7 +1504,14 @@ static int drv8145_ioctl(FAR struct file *filep, int cmd,
         break;
 
       default:
-        ret = -ENOTTY;
+
+        /* Anything else is the board's, for the device's IN pin: on an
+         * MCU whose PWM also starts an ADC, that conversion's timing.
+         */
+
+        ret = chain->board->ioctl != NULL ?
+              chain->board->ioctl(chain->board, dev->index, cmd, arg) :
+              -ENOTTY;
         break;
     }
 
