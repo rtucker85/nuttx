@@ -7,3 +7,4 @@ Motor Drivers
 
   foc.rst
   drv8145.rst
+  fbridge.rst

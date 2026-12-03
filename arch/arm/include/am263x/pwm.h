@@ -95,7 +95,10 @@ enum am263x_epwm_socevent_e
                                  * later frequency change puts past it fires
                                  * at the end of the period instead */
   AM263X_EPWM_SOC_MID_DUTY,     /* the middle of output A's active part;
-                                 * the middle of the period at 0 or 100% */
+                                 * the middle of the period at 0 or 100%;
+                                 * with delay_ns, never earlier than that
+                                 * (a sensor's settling time), even past
+                                 * the active part */
 };
 
 struct am263x_epwm_soc_s
@@ -103,7 +106,7 @@ struct am263x_epwm_soc_s
   uint8_t  event;               /* enum am263x_epwm_socevent_e */
   uint8_t  prescale;            /* every nth event, 1-15 */
   ub16_t   position;            /* POSITION: 0 to b16ONE */
-  uint32_t delay_ns;            /* DELAY */
+  uint32_t delay_ns;            /* DELAY; MID_DUTY's floor (0: none) */
 };
 
 struct am263x_epwm_socioc_s

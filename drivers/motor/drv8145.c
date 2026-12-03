@@ -142,6 +142,7 @@ struct drv8145_dev_s
   uint8_t                     spi_in;   /* SPI_IN as last written */
   struct drv8145_config_s     config;   /* CONFIG1-4 as last written */
   struct drv8145_output_s     output;
+  FAR struct file            *owner;    /* DRV8145IOC_CLAIM, or NULL */
 };
 
 struct drv8145_chain_s
@@ -168,6 +169,7 @@ struct drv8145_chain_s
  ****************************************************************************/
 
 static int drv8145_open(FAR struct file *filep);
+static int drv8145_close(FAR struct file *filep);
 static int drv8145_ioctl(FAR struct file *filep, int cmd,
                          unsigned long arg);
 
@@ -178,6 +180,7 @@ static int drv8145_ioctl(FAR struct file *filep, int cmd,
 static const struct file_operations g_drv8145_fops =
 {
   .open  = drv8145_open,
+  .close = drv8145_close,
   .ioctl = drv8145_ioctl,
 };
 
@@ -1317,6 +1320,56 @@ static int drv8145_open(FAR struct file *filep)
 }
 
 /****************************************************************************
+ * Name: drv8145_close
+ ****************************************************************************/
+
+static int drv8145_close(FAR struct file *filep)
+{
+  FAR struct drv8145_dev_s *dev = filep->f_inode->i_private;
+  FAR struct drv8145_chain_s *chain = dev->chain;
+
+  nxmutex_lock(&chain->lock);
+  if (dev->owner == filep)
+    {
+      dev->owner = NULL;
+    }
+
+  nxmutex_unlock(&chain->lock);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: drv8145_claimed
+ *
+ * Description:
+ *   -EBUSY if a change to dev (or, with dev NULL, to any device of the
+ *   chain) from filep is refused because another file claimed it.
+ *
+ ****************************************************************************/
+
+static int drv8145_claimed(FAR struct drv8145_chain_s *chain,
+                           FAR struct drv8145_dev_s *dev,
+                           FAR struct file *filep)
+{
+  int i;
+
+  if (dev != NULL)
+    {
+      return dev->owner != NULL && dev->owner != filep ? -EBUSY : OK;
+    }
+
+  for (i = 0; i < chain->board->ndev; i++)
+    {
+      if (chain->dev[i].owner != NULL && chain->dev[i].owner != filep)
+        {
+          return -EBUSY;
+        }
+    }
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: drv8145_ioctl
  ****************************************************************************/
 
@@ -1331,6 +1384,43 @@ static int drv8145_ioctl(FAR struct file *filep, int cmd,
   if (ret < 0)
     {
       return ret;
+    }
+
+  /* Claimed by another file: no changes from this one */
+
+  switch (cmd)
+    {
+      case DRV8145IOC_SLEEP:
+      case DRV8145IOC_REINIT:
+        ret = drv8145_claimed(chain, NULL, filep);
+        break;
+
+      case DRV8145IOC_SETCONFIG:
+      case DRV8145IOC_SETPARAMS:
+      case DRV8145IOC_SETOUTPUT:
+      case DRV8145IOC_OLP:
+      case DRV8145IOC_DRVOFFTEST:
+      case DRV8145IOC_WRITEREG:
+        ret = drv8145_claimed(chain, dev, filep);
+        break;
+
+      case DRV8145IOC_CLAIM:
+        ret = drv8145_claimed(chain, dev, filep);
+        if (ret >= 0)
+          {
+            dev->owner = arg != 0 ? filep : NULL;
+          }
+
+        goto out;
+
+      default:
+        ret = OK;
+        break;
+    }
+
+  if (ret < 0)
+    {
+      goto out;
     }
 
   switch (cmd)

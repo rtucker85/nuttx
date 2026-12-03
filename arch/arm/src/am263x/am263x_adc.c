@@ -515,4 +515,37 @@ am263x_adc_initialize(int adc, FAR const struct am263x_adc_config_s *config)
   return &priv->dev;
 }
 
+/****************************************************************************
+ * Name: am263x_adc_settrigger
+ *
+ * Description:
+ *   Move a running scan to another trigger (AM263X_ADC_TRIG_*), from the
+ *   next one on.  Safe from an interrupt handler.
+ *
+ ****************************************************************************/
+
+int am263x_adc_settrigger(FAR struct adc_dev_s *dev, uint8_t trigger)
+{
+  FAR struct am263x_adc_s *priv;
+  uintptr_t reg;
+  uint32_t soc;
+  int i;
+
+  if (dev == NULL || trigger > ADC_TRIGSEL_MAX)
+    {
+      return -EINVAL;
+    }
+
+  priv = dev->ad_priv;
+  priv->trigger = trigger;
+  for (i = 0; i < priv->nchannels; i++)
+    {
+      reg = priv->base + AM263X_ADC_SOCCTL(i);
+      soc = getreg32(reg) & ~ADC_SOCCTL_TRIGSEL_MASK;
+      putreg32(soc | ((uint32_t)trigger << ADC_SOCCTL_TRIGSEL_SHIFT), reg);
+    }
+
+  return OK;
+}
+
 #endif /* CONFIG_AM263X_ADC */

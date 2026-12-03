@@ -424,6 +424,18 @@ static void epwm_applysoc(FAR struct am263x_epwm_s *priv, int soc)
             cmp = priv->cmp[0] / 2;
           }
 
+        /* MID_DUTY with delay_ns: not earlier than that after the edge */
+
+        if (cfg->event == AM263X_EPWM_SOC_MID_DUTY && cfg->delay_ns != 0)
+          {
+            uint64_t floor = epwm_delayticks(priv, cfg->delay_ns);
+
+            if (cmp < floor)
+              {
+                cmp = floor > priv->prd ? priv->prd : (uint32_t)floor;
+              }
+          }
+
         if (cmp > priv->prd)
           {
             cmp = priv->prd;

@@ -38,6 +38,12 @@ ifeq ($(CONFIG_MOTOR_DRV8145),y)
 CSRCS += drv8145.c
 endif
 
+# Full bridge over two half-bridges
+
+ifeq ($(CONFIG_MOTOR_FBRIDGE),y)
+CSRCS += fbridge.c
+endif
+
 # Stepper upper half and lower halves
 
 ifeq ($(CONFIG_STEPPER_UPPER),y)

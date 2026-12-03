@@ -123,6 +123,7 @@
 #define _DRV8145IOCBASE (0x4f00) /* TI DRV8145 half-bridge ioctls */
 #define _RPTUNBASE      (0x5000) /* Remote processor tunneling ioctl commands */
 #define _VIRTIOBASE     (0x5100) /* VirtIO ioctl commands */
+#define _FBRIDGEIOCBASE (0x5200) /* Full bridge over two half-bridges */
 #define _WLIOCBASE      (0x8b00) /* Wireless modules ioctl network commands */
 #define _DMABUFBASE     (0x8d00) /* DMA-Buf modules ioctl commands */
 
@@ -902,6 +903,13 @@
 
 #define _DRV8145IOCVALID(c)   (_IOC_TYPE(c)==_DRV8145IOCBASE)
 #define _DRV8145IOC(nr)       _IOC(_DRV8145IOCBASE,nr)
+
+/* Full-bridge driver ioctl definitions *************************************/
+
+/* see include/nuttx/motor/fbridge.h */
+
+#define _FBRIDGEIOCVALID(c)   (_IOC_TYPE(c)==_FBRIDGEIOCBASE)
+#define _FBRIDGEIOC(nr)       _IOC(_FBRIDGEIOCBASE,nr)
 
 /* Rptun drivers ************************************************************/
 
