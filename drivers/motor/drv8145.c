@@ -903,7 +903,7 @@ static int drv8145_setoutput(FAR struct drv8145_dev_s *dev,
         /* IN_SEL AND: the pin passes only with S_IN set.  A full duty
          * sets S_IN as well, as high does: the output then does not rely
          * on a pin held high with no edges, which a board may not pass
-         * steadily (on kart-dev it dropped out for 10 ms every 20 ms).
+         * steadily (one dropped out for 10 ms every 20 ms).
          */
 
         spi_in    = in_and || output->duty >= b16ONE ?

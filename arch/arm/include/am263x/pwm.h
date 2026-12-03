@@ -24,8 +24,8 @@
  * outputs: when in each PWM period SOCA or SOCB starts an ADC conversion,
  * set and read at run time through two chip-specific ioctls on a PWM
  * device (/dev/pwmN; the upper half passes them to the lower half), or on
- * any other device whose driver passes them on (kart-dev: /dev/hbN, the
- * half-bridges' PWMs):
+ * any other device whose driver passes them on (such as a half-bridge
+ * driver, for the PWM on its input):
  *
  *   AM263X_PWMIOC_SETSOC  Set an SOC.  arg: struct am263x_epwm_socioc_s *:
  *                         soc and config in; the rest out, as GETSOC.
