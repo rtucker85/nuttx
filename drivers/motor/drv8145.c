@@ -694,17 +694,27 @@ static int drv8145_trysetup(FAR struct drv8145_chain_s *chain)
     }
 
   /* Bridges off before SPI_IN is unlocked: from then on S_DRVOFF counts
-   * as well as the pin.
+   * as well as the pin.  A claimed device (set up again after a reset)
+   * goes off by its DRVOFF pin alone: its IN pin is the owner's, which may
+   * share that pin's timer with other work.
    */
 
   for (i = 0; i < n; i++)
     {
       FAR struct drv8145_dev_s *dev = &chain->dev[i];
+      FAR const struct drv8145_board_s *board = chain->board;
 
       dev->spi_in = DRV8145_SPI_IN_S_DRVOFF;
       memset(&dev->output, 0, sizeof(dev->output));
       dev->output.mode = DRV8145_OUT_HIZ;
-      drv8145_pins(dev, true, 0, 0);
+      if (dev->owner == NULL || board->drvoff == NULL)
+        {
+          drv8145_pins(dev, true, 0, 0);
+        }
+      else
+        {
+          board->drvoff(board, dev->index, true);
+        }
     }
 
   ret = drv8145_configure(chain, ((uint64_t)1 << n) - 1);

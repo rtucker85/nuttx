@@ -281,7 +281,11 @@
  *                        and from SLEEP and REINIT, which change the whole
  *                        chain.  Status reads still work.  Closing the
  *                        file releases it.  For a driver built on top,
- *                        e.g. a full bridge over two devices.
+ *                        e.g. a full bridge over two devices.  The IN
+ *                        pin is the owner's too: when the chain is set
+ *                        up again after a device reset, a claimed
+ *                        device goes off by its DRVOFF pin and
+ *                        S_DRVOFF, and its IN pin is left as it is.
  *                        arg: 0 or 1
  */
 
