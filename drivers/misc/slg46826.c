@@ -353,9 +353,11 @@ static int slg46826_nvmprogram(FAR struct slg46826_dev_s *priv,
  * Name: slg46826_bootstrap
  *
  * Description:
- *   Do what the board asked with its design.  NVM is programmed only when
- *   the configuration registers read back all zero, as on a blank part;
- *   a part carrying a different design is reported and left alone.
+ *   Do what the board asked with its design.  An NVM that already holds
+ *   it is left alone.  Otherwise SLG46826_BOOT_NVM_FOLLOW programs it;
+ *   SLG46826_BOOT_NVM_IF_BLANK programs it only when the configuration
+ *   bytes read back all zero, as on a blank part, and reports and leaves
+ *   alone a part carrying a different design.
  *
  ****************************************************************************/
 
@@ -406,14 +408,25 @@ static int slg46826_bootstrap(FAR struct slg46826_dev_s *priv,
         }
     }
 
-  if (!blank)
+  if (blank)
+    {
+      _warn("WARNING: SLG46826 is blank; programming its NVM\n");
+    }
+  else if (config->boot == SLG46826_BOOT_NVM_FOLLOW)
+    {
+      _warn("WARNING: SLG46826 holds another design; programming its NVM\n");
+    }
+  else
     {
       _warn("WARNING: SLG46826 holds another design; NVM not touched\n");
       goto out;
     }
 
-  _warn("WARNING: SLG46826 is blank; programming its NVM\n");
   ret = slg46826_nvmprogram(priv, config->image);
+  if (ret >= 0)
+    {
+      _warn("WARNING: SLG46826 NVM programmed and verified\n");
+    }
 
 out:
   kmm_free(nvm);

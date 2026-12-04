@@ -86,7 +86,8 @@ enum slg46826_boot_e
 {
   SLG46826_BOOT_NONE = 0,     /* Leave the device as it is */
   SLG46826_BOOT_RAM,          /* RAM-load the design */
-  SLG46826_BOOT_NVM_IF_BLANK  /* Program the NVM, only if it is blank */
+  SLG46826_BOOT_NVM_IF_BLANK, /* Program the NVM, only if it is blank */
+  SLG46826_BOOT_NVM_FOLLOW    /* Program the NVM whenever it differs */
 };
 
 struct slg46826_config_s
