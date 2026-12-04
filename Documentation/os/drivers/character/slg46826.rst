@@ -49,11 +49,21 @@ Bootstrap
 
    ret = slg46826_register("/dev/slg0", i2c, &config);
 
-``boot`` selects what happens at registration: nothing, a RAM load, or NVM
-programming.  NVM programming happens only if the configuration registers
-read back all zero, as on a blank part; a part holding another design is
-reported and left alone, and reprogramming it takes
-``SLG46826IOC_NVMPROGRAM``.
+``boot`` selects what happens at registration:
+
+- ``SLG46826_BOOT_NONE``: nothing.
+- ``SLG46826_BOOT_RAM``: a RAM load of the design; the NVM is not touched.
+- ``SLG46826_BOOT_NVM_IF_BLANK``: NVM programming, only if the
+  configuration bytes read back all zero, as on a blank part.  A part
+  holding another design is reported and left alone, and reprogramming it
+  takes ``SLG46826IOC_NVMPROGRAM``.
+- ``SLG46826_BOOT_NVM_FOLLOW``: NVM programming whenever the NVM differs
+  from the design, so the part always follows the image.  The NVM is
+  written only when the design changes, but each change costs an erase
+  and write cycle.
+
+In both NVM modes a part that already holds the design is left alone, and
+programming ends with a reset and a read back.
 
 Configuration
 =============
