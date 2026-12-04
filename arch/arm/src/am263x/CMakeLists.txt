@@ -21,6 +21,7 @@
 # ##############################################################################
 
 set(SRCS
+    am263x_allocateheap.c
     am263x_boot.c
     am263x_clockconfig.c
     am263x_gpio.c
