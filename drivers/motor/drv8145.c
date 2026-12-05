@@ -702,7 +702,6 @@ static int drv8145_trysetup(FAR struct drv8145_chain_s *chain)
   for (i = 0; i < n; i++)
     {
       FAR struct drv8145_dev_s *dev = &chain->dev[i];
-      FAR const struct drv8145_board_s *board = chain->board;
 
       dev->spi_in = DRV8145_SPI_IN_S_DRVOFF;
       memset(&dev->output, 0, sizeof(dev->output));
