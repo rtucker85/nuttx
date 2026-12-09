@@ -51,9 +51,18 @@
  * Private Data
  ****************************************************************************/
 
-/* CLOCK_TIMEKEEPING provides its own software-based adjtime(). */
+/* CLOCK_TIMEKEEPING provides its own software-based adjtime().  Without
+ * it, adjtime() slews the system clock through up_adjtime() or
+ * up_rtc_adjtime(); with neither (CLOCK_ADJTIME only for the PTP clocks'
+ * clock_adjtime()) there is nothing for it to adjust.
+ */
 
-#ifndef CONFIG_CLOCK_TIMEKEEPING
+#if !defined(CONFIG_CLOCK_TIMEKEEPING) && \
+    (defined(CONFIG_ARCH_HAVE_ADJTIME) || defined(CONFIG_RTC_ADJTIME))
+#  define HAVE_SYSTEM_ADJTIME
+#endif
+
+#ifdef HAVE_SYSTEM_ADJTIME
 static hrtimer_t g_adjtime_timer;
 static long g_adjtime_ppb;
 static spinlock_t g_adjtime_lock = SP_UNLOCKED;
@@ -220,7 +229,13 @@ int adjtime(FAR const struct timeval *delta, FAR struct timeval *olddelta)
       return OK;
     }
 }
-#endif /* !CONFIG_CLOCK_TIMEKEEPING */
+#elif !defined(CONFIG_CLOCK_TIMEKEEPING)
+int adjtime(FAR const struct timeval *delta, FAR struct timeval *olddelta)
+{
+  set_errno(ENOTSUP);
+  return -1;
+}
+#endif /* HAVE_SYSTEM_ADJTIME */
 
 /****************************************************************************
  * Name: nxclock_adjtime
