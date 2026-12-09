@@ -219,6 +219,12 @@ ifeq ($(CONFIG_PTP_PPS),y)
   TMRVPATH = :timers
 endif
 
+ifeq ($(CONFIG_PTP_MONO),y)
+  CSRCS += ptp_mono.c
+  TMRDEPPATH = --dep-path timers
+  TMRVPATH = :timers
+endif
+
 ifeq ($(CONFIG_RPMSG_BOOTTIME),y)
   CSRCS += rpmsg_boottime.c
   TMRDEPPATH = --dep-path timers

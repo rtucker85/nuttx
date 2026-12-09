@@ -976,6 +976,38 @@ config PTP_PPS_FAKE_DEVNO
 	depends on PTP_PPS_FAKE
 
 endif # PTP_PPS
+config PTP_MONO
+	bool "Software PTP clock on CLOCK_MONOTONIC"
+	default n
+	select PTP_CLOCK
+	---help---
+		A PTP clock (/dev/ptpX) that is a linear function of
+		CLOCK_MONOTONIC, for systems without a hardware PTP clock.
+		clock_settime() and clock_adjtime() on it only change its
+		offset and rate, never the system clocks, so a PTP client
+		such as ptpd can discipline it to a remote master while
+		everything else keeps running on CLOCK_MONOTONIC.  Any
+		CLOCK_MONOTONIC time stamp converts to the time of the clock
+		through PTP_SYS_OFFSET_PRECISE, which returns both clocks
+		read at the same instant, and the frequency offset that
+		clock_adjtime() with modes 0 returns.
+
+		The board calls ptp_mono_register() to create it.
+
+if PTP_MONO
+
+config PTP_MONO_MAX_ADJ
+	int "Maximum frequency adjustment (ppb)"
+	default 500000
+	range 1000 10000000
+	---help---
+		Largest frequency correction, in parts per billion, that the
+		clock accepts through clock_adjtime(ADJ_FREQUENCY).  It must
+		cover the frequency difference between the local oscillator
+		and the master's.  The default of 500 ppm covers any crystal.
+
+endif # PTP_MONO
+
 config RPMSG_BOOTTIME
 	bool "Sync boot time by rpmsg"
 	depends on RPMSG

@@ -158,6 +158,10 @@ if(CONFIG_PTP_PPS)
   list(APPEND SRCS ptp_pps.c)
 endif()
 
+if(CONFIG_PTP_MONO)
+  list(APPEND SRCS ptp_mono.c)
+endif()
+
 if(CONFIG_RPMSG_BOOTTIME)
   list(APPEND SRCS rpmsg_boottime.c)
 endif()
