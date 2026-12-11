@@ -116,9 +116,13 @@ config LPC214X_UART0
 	select UART0_SERIALDRIVER
 
 config LPC214X_UART1
-	bool
+	bool "UART1"
 	default y
 	select UART1_SERIALDRIVER
+	---help---
+		Enable UART1 (P0.8 TXD1, P0.9 RXD1).  Disable it when those pins
+		are used for something else: the serial driver claims them in
+		PINSEL0 at boot when this is selected.
 
 config LPC214X_USBDEV
 	bool "USB Device"
