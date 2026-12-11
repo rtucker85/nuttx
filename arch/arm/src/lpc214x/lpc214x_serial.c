@@ -111,8 +111,10 @@ static const struct uart_ops_s g_uart_ops =
 
 static char g_uart0rxbuffer[CONFIG_UART0_RXBUFSIZE];
 static char g_uart0txbuffer[CONFIG_UART0_TXBUFSIZE];
+#ifdef CONFIG_LPC214X_UART1
 static char g_uart1rxbuffer[CONFIG_UART1_RXBUFSIZE];
 static char g_uart1txbuffer[CONFIG_UART1_TXBUFSIZE];
+#endif
 
 /* This describes the state of the LPC214X uart0 port. */
 
@@ -142,6 +144,7 @@ static uart_dev_t g_uart0port =
   .priv     = &g_uart0priv,
 };
 
+#ifdef CONFIG_LPC214X_UART1
 /* This describes the state of the LPC214X uart1 port. */
 
 static struct up_dev_s g_uart1priv =
@@ -169,14 +172,20 @@ static uart_dev_t g_uart1port =
   .ops      = &g_uart_ops,
   .priv     = &g_uart1priv,
 };
+#endif /* CONFIG_LPC214X_UART1 */
 
 /* Now, which one with be tty0/console and which tty1? */
 
 #if defined(CONFIG_UART0_SERIAL_CONSOLE)
 #  define CONSOLE_DEV     g_uart0port
 #  define TTYS0_DEV       g_uart0port
-#  define TTYS1_DEV       g_uart1port
+#  ifdef CONFIG_LPC214X_UART1
+#    define TTYS1_DEV     g_uart1port
+#  endif
 #elif defined(CONFIG_UART1_SERIAL_CONSOLE)
+#  ifndef CONFIG_LPC214X_UART1
+#    error "UART1 console requires CONFIG_LPC214X_UART1"
+#  endif
 #  define CONSOLE_DEV     g_uart1port
 #  define TTYS0_DEV       g_uart1port
 #  define TTYS1_DEV       g_uart0port
@@ -743,17 +752,26 @@ static bool up_txempty(struct uart_dev_s *dev)
 
 void arm_earlyserialinit(void)
 {
-  /* Enable UART0 and 1 */
+  /* Enable UART0 and, if selected, UART1.  UART1 is optional because its
+   * pins (P0.8/P0.9) are often wired to something else.
+   */
 
   uint32_t pinsel = getreg32(LPC214X_PINSEL0);
+#ifdef CONFIG_LPC214X_UART1
   pinsel &= ~(LPC214X_UART0_PINMASK | LPC214X_UART1_PINMASK);
   pinsel |= (LPC214X_UART0_PINSEL | LPC214X_UART1_PINSEL);
+#else
+  pinsel &= ~LPC214X_UART0_PINMASK;
+  pinsel |= LPC214X_UART0_PINSEL;
+#endif
   putreg32(pinsel, LPC214X_PINSEL0);
 
-  /* Disable both UARTS */
+  /* Disable the UARTS */
 
   up_disableuartint(TTYS0_DEV.priv, NULL);
+#ifdef TTYS1_DEV
   up_disableuartint(TTYS1_DEV.priv, NULL);
+#endif
 
   /* Configuration whichever one is the console */
 
@@ -775,7 +793,9 @@ void arm_serialinit(void)
 {
   uart_register("/dev/console", &CONSOLE_DEV);
   uart_register("/dev/ttyS0", &TTYS0_DEV);
+#ifdef TTYS1_DEV
   uart_register("/dev/ttyS1", &TTYS1_DEV);
+#endif
 }
 
 /****************************************************************************
