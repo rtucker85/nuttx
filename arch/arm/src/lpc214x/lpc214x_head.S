@@ -566,6 +566,14 @@ __start:
 	/* Perform early serial initialization */
 
 	mov	fp, #0
+
+	/* Let the board put its pins in a safe state as early as possible
+	 * (stack, .bss and .data are ready).  Every board must provide
+	 * lpc214x_boardinitialize(), even if it does nothing.
+	 */
+
+	bl	lpc214x_boardinitialize
+
 #ifdef USE_EARLYSERIALINIT
 	bl	arm_earlyserialinit
 #endif

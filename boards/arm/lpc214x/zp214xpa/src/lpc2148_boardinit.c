@@ -42,6 +42,19 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: lpc214x_boardinitialize
+ *
+ * Description:
+ *   Called from lpc214x_head.S before the console and the OS are
+ *   initialized.  Nothing to do on this board.
+ *
+ ****************************************************************************/
+
+void lpc214x_boardinitialize(void)
+{
+}
+
+/****************************************************************************
  * Name: board_late_initialize
  *
  * Description:
