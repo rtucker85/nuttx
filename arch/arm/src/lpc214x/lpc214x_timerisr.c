@@ -30,6 +30,7 @@
 
 #include <nuttx/debug.h>
 #include <nuttx/arch.h>
+#include <nuttx/irq.h>
 #include <arch/board/board.h>
 
 #include "chip.h"
@@ -70,7 +71,7 @@
  *
  ****************************************************************************/
 
-static int lpc214x_timerisr(uint32_t *regs)
+static int lpc214x_timerisr(int irq, void *context, void *arg)
 {
   /* Process timer interrupt */
 
@@ -132,10 +133,13 @@ void up_timer_initialize(void)
 
   tmr_putreg8(LPC214X_TMR_CR_ENABLE, LPC214X_TMR_TCR_OFFSET);
 
-  /* Attach the timer interrupt vector */
+  /* Attach the timer interrupt.  arm_decodeirq() dispatches every IRQ
+   * through the irq_attach() table and never jumps through VICVectAddr,
+   * so a handler installed only as a VIC vector is never called and the
+   * first tick goes to irq_unexpected_isr().
+   */
 
-  up_attach_vector(LPC214X_IRQ_SYSTIMER, LPC214X_SYSTIMER_VEC,
-                   (vic_vector_t)lpc214x_timerisr);
+  irq_attach(LPC214X_IRQ_SYSTIMER, lpc214x_timerisr, NULL);
 
   /* And enable the timer interrupt */
 
