@@ -791,6 +791,12 @@ void arm_earlyserialinit(void)
 
 void arm_serialinit(void)
 {
+  /* Nothing calls arm_earlyserialinit() on this chip, so mark the console
+   * here as well.  uart_register() gives a console its defaults (echo,
+   * line mode, CR to LF in, LF to CR LF out) only if isconsole is set.
+   */
+
+  CONSOLE_DEV.isconsole = true;
   uart_register("/dev/console", &CONSOLE_DEV);
   uart_register("/dev/ttyS0", &TTYS0_DEV);
 #ifdef TTYS1_DEV
