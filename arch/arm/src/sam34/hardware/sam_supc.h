@@ -62,7 +62,8 @@
 #define SUPC_CR_XTALSEL                 (1 << 3)  /* Bit 3:  Crystal Oscillator Select */
 #define SUPC_CR_KEY_SHIFT               (24)      /* Bits 24-31:  Password */
 #define SUPC_CR_KEY_MASK                (0xff << SUPC_CR_KEY_SHIFT)
-#  define SUPR_CR_KEY                   (0xa5 << SUPC_CR_KEY_SHIFT)
+#  define SUPC_CR_KEY                   (0xa5 << SUPC_CR_KEY_SHIFT)
+#  define SUPR_CR_KEY                   SUPC_CR_KEY /* Old misspelling */
 
 /* Supply Controller Supply Monitor Mode Register */
 
@@ -170,7 +171,8 @@
 
 /* Supply Controller Wake Up Mode Register */
 
-#if defined(CONFIG_ARCH_CHIP_SAM3U) || defined(CONFIG_ARCH_CHIP_SAM4E)
+#if defined(CONFIG_ARCH_CHIP_SAM3U) || defined(CONFIG_ARCH_CHIP_SAM3X) || \
+    defined(CONFIG_ARCH_CHIP_SAM3A) || defined(CONFIG_ARCH_CHIP_SAM4E)
 #  define SUPC_WUMR_FWUPEN              (1 << 0)  /* Bit 0:  Force Wake Up Enable */
 #endif
 

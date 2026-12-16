@@ -65,7 +65,7 @@
 
 /* GPBR register addresses **************************************************/
 
-#define SAM_GPBR(n))        (SAM_GPBR_BASE+SAM_GPBR_OFFSET(n))
+#define SAM_GPBR(n)         (SAM_GPBR_BASE+SAM_GPBR_OFFSET(n))
 #define SAM_GPBR0           (SAM_GPBR_BASE+SAM_GPBR0_OFFSET)
 #define SAM_GPBR1           (SAM_GPBR_BASE+SAM_GPBR1_OFFSET)
 #define SAM_GPBR2           (SAM_GPBR_BASE+SAM_GPBR2_OFFSET)

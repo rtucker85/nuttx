@@ -322,6 +322,7 @@
 
 /* PWM Channel Registers */
 
+#define SAM_PWCH_OFFSET(n)           (0x0200 + ((n) << 5))
 #define SAM_PWCH_BASE(n)             (SAM_PWM_BASE+SAM_PWCH_OFFSET(n))
 #define SAM_PWMCH0_BASE              (SAM_PWM_BASE+0x0200)
 #define SAM_PWMCH1_BASE              (SAM_PWM_BASE+0x0220)
