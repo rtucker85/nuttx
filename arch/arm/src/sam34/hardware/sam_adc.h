@@ -32,6 +32,14 @@
 #include "chip.h"
 #include "hardware/sam_memorymap.h"
 
+/* The SAM3X/A ADC has a different register layout from the SAM3U ADC and
+ * ADC12B described below.
+ */
+
+#if defined(CONFIG_ARCH_CHIP_SAM3X) || defined(CONFIG_ARCH_CHIP_SAM3A)
+#  include "hardware/sam3x_adc.h"
+#else
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -238,4 +246,5 @@
  * Public Functions Prototypes
  ****************************************************************************/
 
+#endif /* CONFIG_ARCH_CHIP_SAM3X || CONFIG_ARCH_CHIP_SAM3A */
 #endif /* __ARCH_ARM_SRC_SAM34_HARDWARE_SAM_ADC_H */

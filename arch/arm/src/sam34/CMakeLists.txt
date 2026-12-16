@@ -117,6 +117,24 @@ if(CONFIG_SAM34_RTT)
   list(APPEND SRCS sam_rtt.c)
 endif()
 
+if(CONFIG_ARCH_CHIP_SAM3X OR CONFIG_ARCH_CHIP_SAM3A)
+  if(CONFIG_SAM34_ADC AND CONFIG_ADC)
+    list(APPEND SRCS sam3x_adc.c)
+  endif()
+
+  if(CONFIG_SAM34_PWM AND CONFIG_PWM)
+    list(APPEND SRCS sam3x_pwm.c)
+  endif()
+
+  if(CONFIG_SAM34_CAN0_SOCKET)
+    list(APPEND SRCS sam_can_sock.c)
+  endif()
+endif()
+
+if(CONFIG_SAM34_LIN_SOCKET)
+  list(APPEND SRCS sam_lin_sock.c)
+endif()
+
 if(CONFIG_SAM34_WDT)
   list(APPEND SRCS sam_wdt.c)
 endif()

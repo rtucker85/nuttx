@@ -109,6 +109,24 @@ ifeq ($(CONFIG_CRYPTO_CRYPTODEV_HARDWARE),y)
 CHIP_CSRCS += sam_crypto.c
 endif
 
+ifneq ($(CONFIG_ARCH_CHIP_SAM3X)$(CONFIG_ARCH_CHIP_SAM3A),)
+ifeq ($(CONFIG_SAM34_ADC)$(CONFIG_ADC),yy)
+CHIP_CSRCS += sam3x_adc.c
+endif
+
+ifeq ($(CONFIG_SAM34_PWM)$(CONFIG_PWM),yy)
+CHIP_CSRCS += sam3x_pwm.c
+endif
+
+ifeq ($(CONFIG_SAM34_CAN0_SOCKET),y)
+CHIP_CSRCS += sam_can_sock.c
+endif
+endif
+
+ifeq ($(CONFIG_SAM34_LIN_SOCKET),y)
+CHIP_CSRCS += sam_lin_sock.c
+endif
+
 ifeq ($(CONFIG_SAM34_RTC),y)
 CHIP_CSRCS += sam_rtc.c
 endif

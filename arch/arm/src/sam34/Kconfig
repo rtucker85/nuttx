@@ -307,9 +307,12 @@ config SAM34_ACC
 	depends on ARCH_CHIP_SAM4L || ARCH_CHIP_SAM4S || ARCH_CHIP_SAM4E
 
 config SAM34_ADC
-	bool "10-bit ADC Controller (ADC)"
+	bool "ADC Controller (ADC)"
 	default n
-	depends on ARCH_CHIP_SAM3U
+	depends on ARCH_CHIP_SAM3U || ARCH_CHIP_SAM3X || ARCH_CHIP_SAM3A
+	---help---
+		The 10-bit ADC of the SAM3U, or the 12-bit, 16-channel ADC of the
+		SAM3X/A.  Only the SAM3X/A has a driver (sam3x_adc.c).
 
 config SAM34_ADC12B
 	bool "12-bit ADC Controller (ADC12)"
@@ -680,24 +683,93 @@ config SAM34_USBC
 	default n
 	depends on ARCH_CHIP_SAM4L
 
+config SAM34_LIN_SOCKET
+	bool
+	default n
+	select NETDEV_LATEINIT
+	---help---
+		A USART is used as a LIN SocketCAN interface (sam_lin_sock.c).  The
+		board registers it with sam_linsockinitialize(), usually after
+		enabling the LIN transceiver.
+
 config SAM34_USART0
 	bool "USART 0"
 	default n
+
+choice
+	prompt "USART0 driver"
+	default SAM34_USART0_SERIALDRIVER
+	depends on SAM34_USART0
+
+config SAM34_USART0_SERIALDRIVER
+	bool "Standard serial driver"
 	select USART0_SERIALDRIVER
 	select ARCH_HAVE_SERIAL_TERMIOS
+
+config SAM34_USART0_LIN_SOCKET
+	bool "LIN driver over SocketCAN"
+	select SAM34_LIN_SOCKET
+	depends on NET_CAN && !ARCH_CHIP_SAM4L
+
+endchoice # USART0 driver
+
+config SAM34_USART0_LIN_BAUD
+	int "USART0 LIN baud rate"
+	default 19200
+	depends on SAM34_USART0_LIN_SOCKET
 
 config SAM34_USART1
 	bool "USART 1"
 	default n
+
+choice
+	prompt "USART1 driver"
+	default SAM34_USART1_SERIALDRIVER
+	depends on SAM34_USART1
+
+config SAM34_USART1_SERIALDRIVER
+	bool "Standard serial driver"
 	select USART1_SERIALDRIVER
 	select ARCH_HAVE_SERIAL_TERMIOS
+
+config SAM34_USART1_LIN_SOCKET
+	bool "LIN driver over SocketCAN"
+	select SAM34_LIN_SOCKET
+	depends on NET_CAN && !ARCH_CHIP_SAM4L
+
+endchoice # USART1 driver
+
+config SAM34_USART1_LIN_BAUD
+	int "USART1 LIN baud rate"
+	default 19200
+	depends on SAM34_USART1_LIN_SOCKET
 
 config SAM34_USART2
 	bool "USART 2"
 	default n
 	depends on ARCH_CHIP_SAM3U || ARCH_CHIP_SAM3X || ARCH_CHIP_SAM3A || ARCH_CHIP_SAM4CM || ARCH_CHIP_SAM4L
+
+choice
+	prompt "USART2 driver"
+	default SAM34_USART2_SERIALDRIVER
+	depends on SAM34_USART2
+
+config SAM34_USART2_SERIALDRIVER
+	bool "Standard serial driver"
 	select USART2_SERIALDRIVER
 	select ARCH_HAVE_SERIAL_TERMIOS
+
+config SAM34_USART2_LIN_SOCKET
+	bool "LIN driver over SocketCAN"
+	select SAM34_LIN_SOCKET
+	depends on NET_CAN && !ARCH_CHIP_SAM4L
+
+endchoice # USART2 driver
+
+config SAM34_USART2_LIN_BAUD
+	int "USART2 LIN baud rate"
+	default 19200
+	depends on SAM34_USART2_LIN_SOCKET
 
 config SAM34_USART3
 	bool "USART 3"
@@ -1566,3 +1638,39 @@ config WDT_THREAD_STACKSIZE
 
 endif # WDT_THREAD
 endmenu #"AT91SAM3/4 Watchdog device driver options"
+
+if SAM34_CAN0 && (ARCH_CHIP_SAM3X || ARCH_CHIP_SAM3A)
+
+menu "AT91SAM3X/A CAN device driver options"
+
+config SAM34_CAN0_SOCKET
+	bool
+	default y
+	depends on NET_CAN
+	select NETDEV_LATEINIT
+	select NET_CAN_HAVE_ERRORS
+	---help---
+		CAN0 is a SocketCAN network interface (sam_can_sock.c).  The board
+		registers it with sam_cansockinitialize(0), usually after enabling
+		the CAN transceiver.  There is no CAN character driver for the
+		SAM3X/A.
+
+config SAM34_CAN0_BITRATE
+	int "CAN0 bit rate"
+	default 500000
+	---help---
+		CAN0 bit rate.  The driver uses 12 time quanta per bit, so MCK must
+		divide exactly into 12 x bit rate (at 84 MHz: 1000000, 500000,
+		250000, 125000 work).
+
+config SAM34_CAN0_NRXMB
+	int "CAN0 receive mailboxes"
+	default 6
+	range 1 7
+	---help---
+		Mailboxes 0..N-1 receive (all identifiers), the remaining ones are
+		used for transmission.  Only the highest mailbox transmits, which
+		keeps frames in order.
+
+endmenu # CAN device driver options
+endif # SAM34_CAN0
