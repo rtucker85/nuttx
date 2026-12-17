@@ -202,18 +202,6 @@ kernel. TX waits up to 15000 ms for a Flow Control frame after a First Frame
 (N_Bs); RX waits up to 1000 ms for Consecutive Frames after a First Frame
 (N_Cr). Frames on the RX ID with a reserved PCI type are dropped.
 
-
-Exposes a remote CAN controller as a local SocketCAN interface over RPMsg,
-using the generic net rpmsg driver.
-
-Enable ``CONFIG_NET_RPMSG_DRV`` on both sides: the client registers the
-interface with ``net_rpmsg_drv_init(cpuname, name, NET_LL_CAN)``, and the
-side that owns the bus bridges a local SocketCAN interface with
-``net_rpmsg_bridge_init(cpuname, name, ifname)``.
-
-The remote bus follows the client interface: bringing the client up or down
-brings the far interface up or down with it.
-=======
 The sender honors every Flow Control the receiver may send. STmin values
 0x00-0x7F are milliseconds and 0xF1-0xF9 are 100-900 us; a reserved value
 counts as 127 ms. A WAIT status starts the N_Bs wait again. An overflow
@@ -262,4 +250,15 @@ Both only send: ``bind`` does not check their RX ID, and they receive
 nothing. They cannot be set together.
 
 RPMsg CAN
-==
+=========
+
+Exposes a remote CAN controller as a local SocketCAN interface over RPMsg,
+using the generic net rpmsg driver.
+
+Enable ``CONFIG_NET_RPMSG_DRV`` on both sides: the client registers the
+interface with ``net_rpmsg_drv_init(cpuname, name, NET_LL_CAN)``, and the
+side that owns the bus bridges a local SocketCAN interface with
+``net_rpmsg_bridge_init(cpuname, name, ifname)``.
+
+The remote bus follows the client interface: bringing the client up or down
+brings the far interface up or down with it.
