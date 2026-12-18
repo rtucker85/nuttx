@@ -71,7 +71,13 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define CANWORK         LPWORK
+/* The high-priority queue: a non-blocking send waits for the poll with no
+ * timeout, so the poll must run before the sender gets the CPU back.  On
+ * LPWORK, at the sender's own priority, it never did and every frame from
+ * an O_NONBLOCK socket was dropped.
+ */
+
+#define CANWORK         HPWORK
 
 #define CAN_NMB         8
 #define CAN_TQ          12
