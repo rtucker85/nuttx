@@ -354,6 +354,12 @@ void fat_putuint32(FAR uint8_t *ptr, uint32_t value32)
 #endif
 }
 
+#ifdef CONFIG_FS_FATTIME
+/* Local time - UTC in seconds, from the mount option time_offset */
+
+int32_t g_fat_timeoffset;
+#endif
+
 /****************************************************************************
  * Name: fat_systime2fattime
  *
@@ -388,6 +394,10 @@ uint32_t fat_systime2fattime(void)
   ret = clock_gettime(CLOCK_REALTIME, &ts);
   if (ret == OK)
     {
+      /* FAT keeps local time */
+
+      ts.tv_sec += g_fat_timeoffset;
+
       /* Break done the seconds in date and time units */
 
       if (gmtime_r(&ts.tv_sec, &tm) != NULL)
@@ -458,7 +468,7 @@ time_t fat_fattime2systime(uint16_t fattime, uint16_t fatdate)
 
   /* Then convert the broken out time into seconds since the epoch */
 
-  return timegm(&tm);
+  return timegm(&tm) - g_fat_timeoffset;
 #else
   return 0;
 #endif

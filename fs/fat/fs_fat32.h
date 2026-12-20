@@ -1055,6 +1055,10 @@ extern void   fat_putuint32(FAR uint8_t *ptr, uint32_t value32);
 
 /* Get the current time for FAT creation and write times */
 
+#ifdef CONFIG_FS_FATTIME
+extern int32_t g_fat_timeoffset;
+#endif
+
 extern uint32_t fat_systime2fattime(void);
 extern time_t fat_fattime2systime(uint16_t fattime, uint16_t fatdate);
 

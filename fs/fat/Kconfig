@@ -117,6 +117,9 @@ config FS_FATTIME
 		much sense in supporting FAT date and time unless you have a
 		hardware RTC or other way to get the time and date.
 
+		FAT keeps local time.  The mount option "time_offset=<minutes>"
+		gives the local time less UTC; without it the times are in UTC.
+
 config FAT_FORCE_INDIRECT
 	bool "Force direct transfers"
 	default n

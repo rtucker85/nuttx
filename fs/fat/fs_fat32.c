@@ -3369,6 +3369,17 @@ static int fat_bind(FAR struct inode *blkdriver, FAR const void *data,
       return ret;
     }
 
+#ifdef CONFIG_FS_FATTIME
+  /* Mount option "time_offset=<minutes>", as on Linux: the local time that
+   * FAT keeps, less UTC.  It is common to all FAT volumes.
+   */
+
+  if (data != NULL && strncmp(data, "time_offset=", 12) == 0)
+    {
+      g_fat_timeoffset = atoi((FAR const char *)data + 12) * 60;
+    }
+#endif
+
   *handle = (FAR void *)fs;
   return OK;
 }
