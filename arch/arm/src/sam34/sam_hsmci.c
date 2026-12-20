@@ -2367,6 +2367,19 @@ static sdio_eventset_t sam_eventwait(struct sdio_dev_s *dev)
 
           break;
         }
+
+      /* The timeout may have expired before this function was called, if
+       * this thread was kept from running after sam_waitenable().  The
+       * command's response handling then cleared wkupevent, but waitevents
+       * is zero too: no event is enabled and the timer is gone, so nothing
+       * would end another wait.
+       */
+
+      if (priv->waitevents == 0)
+        {
+          wkupevent = SDIOWAIT_TIMEOUT;
+          break;
+        }
     }
 
   sam_cmddump();
