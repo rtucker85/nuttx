@@ -32,7 +32,9 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/clock.h>
 #include <nuttx/irq.h>
+#include <nuttx/sched.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/spinlock.h>
 
@@ -592,9 +594,18 @@ int up_rtc_settime(const struct timespec *tp)
   regval |= (RTC_CR_UPDTIM | RTC_CR_UPDCAL);
   putreg32(regval, SAM_RTC_CR);
 
-  /* Wait until the RTC has stopped so that we can update the time */
+  /* Wait until the RTC has stopped so that we can update the time.  It does
+   * so at its next second: up to a second away.  clock_settime() leaves this
+   * to the low priority work queue, if there is one, where it can sleep
+   * rather than keep every thread of a lower priority from running.
+   */
 
-  while ((getreg32(SAM_RTC_SR) & RTC_SR_ACKUPD) != RTC_SR_ACKUPD);
+  while ((getreg32(SAM_RTC_SR) & RTC_SR_ACKUPD) != RTC_SR_ACKUPD)
+    {
+#ifdef CONFIG_SCHED_LPWORK
+      nxsched_usleep(USEC_PER_TICK);
+#endif
+    }
 
   /* Clear the ACKUPD bit in the status register */
 
