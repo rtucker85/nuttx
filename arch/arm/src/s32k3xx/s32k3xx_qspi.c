@@ -829,23 +829,27 @@ static int qspi_receive(struct s32k3xx_qspidev_s *priv,
 
 #endif
 
-static inline void qspi_setlut_write(uint8_t command)
+static void qspi_setlut_write(const struct qspi_meminfo_s *meminfo)
 {
+  bool quad = QSPIMEM_ISQUADIO(meminfo->flags);
+
   /* Unlock LUT */
 
   putreg32(QSPI_LUTKEY_KEY, S32K3XX_QSPI_LUTKEY);
   putreg32(QSPI_LKCR_UNLOCK, S32K3XX_QSPI_LCKCR);
 
+  /* Address and data on four lines or on one, as the command needs it */
+
   putreg32(QSPI_LUT_INSTR0(QSPI_LUT_CMD_CMD) |
            QSPI_LUT_PAD0_1   |
-           QSPI_LUT_OPRND0(command) |
+           QSPI_LUT_OPRND0(meminfo->cmd) |
            QSPI_LUT_INSTR1(QSPI_LUT_CMD_ADDR) |
-           QSPI_LUT_PAD1_4   |
+           (quad ? QSPI_LUT_PAD1_4 : QSPI_LUT_PAD1_1) |
            QSPI_LUT_OPRND1(24),
            S32K3XX_QSPI_LUT5);
 
   putreg32(QSPI_LUT_INSTR0(QSPI_LUT_CMD_WRITE) |
-           QSPI_LUT_PAD0_4   |
+           (quad ? QSPI_LUT_PAD0_4 : QSPI_LUT_PAD0_1) |
            QSPI_LUT_OPRND0(16) |
            QSPI_LUT_INSTR1(QSPI_LUT_CMD_STOP),
            S32K3XX_QSPI_LUT6);
@@ -886,7 +890,7 @@ static int qspi_transmit_blocking(struct s32k3xx_qspidev_s *priv,
 
   /* Copy sequence in LUT registers */
 
-  qspi_setlut_write(meminfo->cmd);
+  qspi_setlut_write(meminfo);
 
   /* Reset serial flash and AHB */
 
@@ -992,7 +996,7 @@ static int qspi_transmit(struct s32k3xx_qspidev_s *priv,
 
   /* Copy sequence in LUT registers */
 
-  qspi_setlut_write(meminfo->cmd);
+  qspi_setlut_write(meminfo);
 
   /* Reset serial flash and AHB */
 
