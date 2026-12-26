@@ -50,6 +50,7 @@
 #include <nuttx/kmalloc.h>
 #include <nuttx/mutex.h>
 #include <nuttx/nuttx.h>
+#include <nuttx/sched.h>
 #include <nuttx/spi/qspi.h>
 
 #include "arm_internal.h"
@@ -90,6 +91,11 @@
 #define QSPI_TRANSFER_TYPE_ASYNC_DMA 2U /* DMA-based asynchronous transfer */
 
 #define QSPI_RX_BUF_SIZE             128U
+#define QSPI_TX_BUF_WORDS            32U
+
+/* Commands are sent with 24-bit addresses, which reach 16 MB */
+
+#define QSPI_FLASH_SIZE              0x1000000U
 
 /* Debug ********************************************************************/
 
@@ -880,11 +886,11 @@ static void qspi_setlut_write(const struct qspi_meminfo_s *meminfo)
 static int qspi_transmit_blocking(struct s32k3xx_qspidev_s *priv,
                                  struct qspi_meminfo_s *meminfo)
 {
-  int32_t remaining = meminfo->buflen;
+  uint32_t remaining = (meminfo->buflen + 3) / 4;
   uint32_t regval;
-  uint32_t count = UINT32_MAX;
+  uint32_t count;
   uint32_t *data = (uint32_t *)meminfo->buffer;
-  uint32_t write_cycle = MIN(32, ((uint32_t)remaining) >> 2U);
+  uint32_t write_cycle = MIN(QSPI_TX_BUF_WORDS, remaining);
   uint32_t timeout = 1000;
   int ret = 0;
 
@@ -898,6 +904,10 @@ static int qspi_transmit_blocking(struct s32k3xx_qspidev_s *priv,
   regval |= QSPI_MCR_SWRSTSD | QSPI_MCR_SWRSTHD;
   putreg32(regval, S32K3XX_QSPI_MCR);
 
+  /* The reset needs three cycles of the system and of the flash clock */
+
+  up_udelay(1);
+
   regval  = getreg32(S32K3XX_QSPI_MCR);
   regval |= QSPI_MCR_MDIS;
   putreg32(regval, S32K3XX_QSPI_MCR);
@@ -905,6 +915,8 @@ static int qspi_transmit_blocking(struct s32k3xx_qspidev_s *priv,
   regval  = getreg32(S32K3XX_QSPI_MCR);
   regval &= ~(QSPI_MCR_SWRSTSD | QSPI_MCR_SWRSTHD);
   putreg32(regval, S32K3XX_QSPI_MCR);
+
+  up_udelay(1);
 
   regval  = getreg32(S32K3XX_QSPI_MCR);
   regval &= ~QSPI_MCR_MDIS;
@@ -935,12 +947,20 @@ static int qspi_transmit_blocking(struct s32k3xx_qspidev_s *priv,
   spiinfo("Transmit: %" PRIu32 " size: %" PRIu32 "\n",
           meminfo->addr, meminfo->buflen);
 
+  putreg32(QSPI_FR_TBUF, S32K3XX_QSPI_FR);
+
   for (count = 0U; count < write_cycle; count++)
     {
       putreg32(*data, S32K3XX_QSPI_TBDR);
       data++;
-      remaining -= 4U;
+      remaining--;
     }
+
+  /* The flash does not wait for the data, so that no other task may run
+   * before all of it is in the buffer.
+   */
+
+  sched_lock();
 
   /* Trigger IP command with specified sequence and size */
 
@@ -949,19 +969,34 @@ static int qspi_transmit_blocking(struct s32k3xx_qspidev_s *priv,
 
   while (remaining > 0)
     {
-      while ((getreg32(S32K3XX_QSPI_FR) & QSPI_FR_TBFF) != QSPI_FR_TBFF)
+      /* TBFF stays set until it is cleared, so it cannot tell that the
+       * buffer is full.  Data written to a full buffer is lost.
+       */
+
+      while ((getreg32(S32K3XX_QSPI_SR) & QSPI_SR_TXFUL) != 0)
         {
         }
 
       putreg32(*data, S32K3XX_QSPI_TBDR);
       data++;
-      remaining -= 4U;
+      remaining--;
     }
+
+  sched_unlock();
 
   /* Wait until the command is sent */
 
   while (qspi_isbusy())
     {
+    }
+
+  /* The data came too late if the buffer ran empty.  The flash got ones
+   * instead, which leave it as it was.
+   */
+
+  if ((getreg32(S32K3XX_QSPI_FR) & QSPI_FR_TBUF) != 0)
+    {
+      ret = -EIO;
     }
 
   return ret;
@@ -1431,6 +1466,8 @@ static void qspi_setmemmapsizea(uint32_t sizea1, uint32_t sizea2)
 {
   putreg32(QSPI_AMBA_BASE + sizea1, S32K3XX_QSPI_SFA1AD);
   putreg32(QSPI_AMBA_BASE + sizea1 + sizea2, S32K3XX_QSPI_SFA2AD);
+  putreg32(QSPI_AMBA_BASE + sizea1 + sizea2, S32K3XX_QSPI_SFB1AD);
+  putreg32(QSPI_AMBA_BASE + sizea1 + sizea2, S32K3XX_QSPI_SFB2AD);
 }
 
 /****************************************************************************
@@ -1463,7 +1500,7 @@ static int qspi_hw_initialize(struct s32k3xx_qspidev_s *priv)
 
   /* Configure QSPI controller */
 
-  qspi_setmemmapsizea(8388608U, 0);
+  qspi_setmemmapsizea(QSPI_FLASH_SIZE, 0);
 
   /* Sample register */
 
@@ -1530,7 +1567,9 @@ static int qspi_hw_initialize(struct s32k3xx_qspidev_s *priv)
   regval |= QSPI_MCR_SWRSTSD | QSPI_MCR_SWRSTHD;
   putreg32(regval, S32K3XX_QSPI_MCR);
 
-  /* FIXME maybe add delay here */
+  /* The reset needs three cycles of the system and of the flash clock */
+
+  up_udelay(1);
 
   regval  = getreg32(S32K3XX_QSPI_MCR);
   regval |= QSPI_MCR_MDIS;
@@ -1544,7 +1583,7 @@ static int qspi_hw_initialize(struct s32k3xx_qspidev_s *priv)
   regval &= ~QSPI_MCR_MDIS;
   putreg32(regval, S32K3XX_QSPI_MCR);
 
-  /* FIXME maybe add delay here */
+  up_udelay(1);
 
   /* Configure DLL */
 

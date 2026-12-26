@@ -76,6 +76,13 @@
 #define CONFIG_N25QXXX_DUMMIES 6
 #endif
 
+/* How often to send a page.  The controller fails with -EIO when the data
+ * comes too late, for example because of a long interrupt.  Sending the same
+ * page again is harmless.
+ */
+
+#define N25QXXX_WRITE_TRIES     3
+
 /* N25QXXX Commands *********************************************************/
 
 /* Configuration, Status, Erase, Program Commands ***************************/
@@ -934,6 +941,7 @@ static int n25qxxx_write_page(FAR struct n25qxxx_dev_s *priv,
   struct qspi_meminfo_s meminfo;
   unsigned int pagesize;
   unsigned int npages;
+  int tries;
   int ret;
   int i;
 
@@ -963,9 +971,14 @@ static int n25qxxx_write_page(FAR struct n25qxxx_dev_s *priv,
 
       /* Write one page */
 
-      n25qxxx_write_enable(priv);
-      ret = QSPI_MEMORY(priv->qspi, &meminfo);
-      n25qxxx_write_disable(priv);
+      tries = 0;
+      do
+        {
+          n25qxxx_write_enable(priv);
+          ret = QSPI_MEMORY(priv->qspi, &meminfo);
+          n25qxxx_write_disable(priv);
+        }
+      while (ret == -EIO && ++tries < N25QXXX_WRITE_TRIES);
 
       if (ret < 0)
         {
