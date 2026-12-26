@@ -995,6 +995,14 @@ config S32K3XX_EMIOS2_CH23_PWM
 
 endmenu # S32K3XX eMIOS PWM Configuration
 
+config S32K3XX_FXOSC_BYPASS
+	bool "External clock on EXTAL (FXOSC bypass)"
+	default n
+	---help---
+		Bypass the crystal oscillator and take the FXOSC clock from an
+		external clock source, such as an oscillator module, connected to
+		the EXTAL pin.  Leave this off for a board with a crystal.
+
 config S32K3XX_SWT_DISABLE
 	bool "Disable software watchdog timer on reset"
 	default y
