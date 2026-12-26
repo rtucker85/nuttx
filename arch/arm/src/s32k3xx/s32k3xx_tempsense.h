@@ -65,8 +65,8 @@ void s32k3xx_tempsense_enable(void);
  * Name: s32k3xx_tempsense_convert
  *
  * Description:
- *   Convert the voltage of the sensor to a temperature, with the coefficients
- *   that the chip was given in production.
+ *   Convert the voltage of the sensor to a temperature, with the
+ *   coefficients that the chip was given in production.
  *
  * Input Parameters:
  *   microvolts - The voltage
