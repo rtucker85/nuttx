@@ -576,6 +576,34 @@ static int cap_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         }
         break;
 
+      /* CAPIOC_PERIOD - Get the period of each channel in nanoseconds.
+       * Argument: uint32_t array, one entry per channel.
+       */
+
+      case CAPIOC_PERIOD:
+        {
+          FAR uint32_t *ptr = (FAR uint32_t *)(uintptr_t)arg;
+
+          DEBUGASSERT(ptr);
+          for (i = 0; i < upper->nchan; i++)
+            {
+              if (lower[i]->ops->getperiod)
+                {
+                  ret = lower[i]->ops->getperiod(lower[i], &ptr[i]);
+                }
+              else
+                {
+                  ret = -ENOTTY;
+                }
+
+              if (ret < 0)
+                {
+                  break;
+                }
+            }
+        }
+        break;
+
       /* Any unrecognized IOCTL commands are passed through to the
        * lower-half driver via ops->ioctl.
        */

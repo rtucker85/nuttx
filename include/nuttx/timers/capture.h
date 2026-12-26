@@ -165,6 +165,16 @@
 
 #define CAPIOC_GET_INPUT_STATE _CAPIOC(15)
 
+/* Command:     CAPIOC_PERIOD
+ * Description: Get the period, for more resolution than CAPIOC_FREQUENCY
+ *              gives at low frequencies.
+ * Arguments:   uint32_t array (one entry per channel) to return the period
+ *              in nanoseconds, or 0 without a signal.
+ * Return:      OK on success; ERROR on failure.
+ */
+
+#define CAPIOC_PERIOD          _CAPIOC(16)
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
@@ -296,6 +306,11 @@ struct cap_ops_s
 
   CODE int (*getcapture)(FAR struct cap_lowerhalf_s *lower,
                          FAR uint32_t *count);
+
+  /* Get the period in nanoseconds, 0 without a signal (optional) */
+
+  CODE int (*getperiod)(FAR struct cap_lowerhalf_s *lower,
+                        FAR uint32_t *period);
 };
 
 /* This structure provides the publicly visible representation of the
