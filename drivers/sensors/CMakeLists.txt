@@ -82,6 +82,10 @@ if(CONFIG_SENSORS)
 
   # These drivers can be used with sensor connected over SPI or I2C bus
 
+  if(CONFIG_SENSORS_BMP280)
+    list(APPEND SRCS bmp280_uorb.c)
+  endif()
+
   if(CONFIG_SENSORS_BMI270)
     list(APPEND SRCS bmi270_base.c)
     if(CONFIG_SENSORS_BMI270_UORB)
@@ -234,10 +238,6 @@ if(CONFIG_SENSORS)
       else()
         list(APPEND SRCS bmp180.c)
       endif()
-    endif()
-
-    if(CONFIG_SENSORS_BMP280)
-      list(APPEND SRCS bmp280_uorb.c)
     endif()
 
     if(CONFIG_SENSORS_BME680)

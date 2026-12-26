@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <fixedmath.h>
 #include <errno.h>
+#include <string.h>
 #include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
@@ -37,10 +38,12 @@
 #include <nuttx/signal.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/i2c/i2c_master.h>
+#include <nuttx/mutex.h>
 #include <nuttx/sensors/bmp280.h>
 #include <nuttx/sensors/sensor.h>
+#include <nuttx/spi/spi.h>
 
-#if defined(CONFIG_I2C) && defined(CONFIG_SENSORS_BMP280)
+#ifdef CONFIG_SENSORS_BMP280
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -53,6 +56,9 @@
 #endif
 #define BMP280_FREQ         CONFIG_BMP280_I2C_FREQUENCY
 #define DEVID               0x58
+#define DEVID_BME280        0x60
+
+#define BMP280_SPI_READ     0x80
 
 #define BMP280_DIG_T1_LSB   0x88
 #define BMP280_DIG_T1_MSB   0x89
@@ -78,6 +84,13 @@
 #define BMP280_DIG_P8_MSB   0x9d
 #define BMP280_DIG_P9_LSB   0x9e
 #define BMP280_DIG_P9_MSB   0x9f
+
+/* Humidity, BME280 only */
+
+#define BME280_DIG_H1       0xa1
+#define BME280_DIG_H2_LSB   0xe1
+#define BME280_CTRL_HUM     0xf2
+#define BME280_OSH_X1       0x01
 
 #define BMP280_DEVID        0xd0
 #define BMP280_SOFT_RESET   0xe0
@@ -126,6 +139,11 @@
 #define BMP280_OS_STANDARD_RES    (BMP280_OSP_X4  | BMP280_OST_X1)
 #define BMP280_OS_ULTRA_LOW_POWER (BMP280_OSP_X1  | BMP280_OST_X1)
 
+/* Standby times that the BME280 has instead of the two longest */
+
+#define BME280_STANDBY_10_MS  BMP280_STANDBY_2000_MS
+#define BME280_STANDBY_20_MS  BMP280_STANDBY_4000_MS
+
 /* Data combined from bytes to int */
 
 #define COMBINE(d) (((int)(d)[0] << 12) | ((int)(d)[1] << 4) | ((int)(d)[2] >> 4))
@@ -136,11 +154,21 @@
 
 struct bmp280_dev_s
 {
-  FAR struct sensor_lowerhalf_s sensor_lower;
+  struct sensor_lowerhalf_s sensor_lower;
+  struct sensor_lowerhalf_s humi_lower;     /* BME280 only */
+#ifdef CONFIG_SENSORS_BMP280_SPI
+  FAR struct spi_dev_s *spi;    /* SPI interface */
+  int devno;                    /* Number of the SPI device */
+#else
   FAR struct i2c_master_s *i2c; /* I2C interface */
   uint8_t addr;                 /* BMP280 I2C address */
   int freq;                     /* BMP280 Frequency <= 3.4MHz */
-  bool activated;
+#endif
+  mutex_t lock;                 /* Both sensors share the device */
+  bool bme280;                  /* Measures humidity too */
+  bool activated;               /* In normal mode */
+  bool baro_on;
+  bool humi_on;
 
   struct bmp280_calib_s
   {
@@ -156,6 +184,12 @@ struct bmp280_dev_s
     int16_t  p7;
     int16_t  p8;
     int16_t  p9;
+    uint8_t  h1;
+    int16_t  h2;
+    uint8_t  h3;
+    int16_t  h4;
+    int16_t  h5;
+    int8_t   h6;
   } calib;
 
   int32_t  tempfine;
@@ -196,6 +230,88 @@ static const struct sensor_ops_s g_sensor_ops =
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+#ifdef CONFIG_SENSORS_BMP280_SPI
+
+/****************************************************************************
+ * Name: bmp280_select
+ *
+ * Description:
+ *   Take the SPI bus and select the device, or the other way round
+ *
+ ****************************************************************************/
+
+static void bmp280_select(FAR struct bmp280_dev_s *priv, bool select)
+{
+  if (select)
+    {
+      SPI_LOCK(priv->spi, true);
+      SPI_SETMODE(priv->spi, SPIDEV_MODE0);
+      SPI_SETBITS(priv->spi, 8);
+      SPI_HWFEATURES(priv->spi, 0);
+      SPI_SETFREQUENCY(priv->spi, CONFIG_BMP280_SPI_FREQUENCY);
+      SPI_SELECT(priv->spi, SPIDEV_BAROMETER(priv->devno), true);
+    }
+  else
+    {
+      SPI_SELECT(priv->spi, SPIDEV_BAROMETER(priv->devno), false);
+      SPI_LOCK(priv->spi, false);
+    }
+}
+
+/****************************************************************************
+ * Name: bmp280_getregs
+ *
+ * Description:
+ *   Read consecutive BMP280 registers
+ *
+ ****************************************************************************/
+
+static int bmp280_getregs(FAR struct bmp280_dev_s *priv, uint8_t regaddr,
+                          uint8_t *rxbuffer, uint8_t length)
+{
+  bmp280_select(priv, true);
+  SPI_SEND(priv->spi, regaddr | BMP280_SPI_READ);
+  SPI_RECVBLOCK(priv->spi, rxbuffer, length);
+  bmp280_select(priv, false);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: bmp280_getreg8
+ *
+ * Description:
+ *   Read from an 8-bit BMP280 register
+ *
+ ****************************************************************************/
+
+static uint8_t bmp280_getreg8(FAR struct bmp280_dev_s *priv, uint8_t regaddr)
+{
+  uint8_t regval = 0;
+
+  bmp280_getregs(priv, regaddr, &regval, 1);
+  return regval;
+}
+
+/****************************************************************************
+ * Name: bmp280_putreg8
+ *
+ * Description:
+ *   Write to an 8-bit BMP280 register
+ *
+ ****************************************************************************/
+
+static int bmp280_putreg8(FAR struct bmp280_dev_s *priv, uint8_t regaddr,
+                          uint8_t regval)
+{
+  bmp280_select(priv, true);
+  SPI_SEND(priv->spi, regaddr & ~BMP280_SPI_READ);
+  SPI_SEND(priv->spi, regval);
+  bmp280_select(priv, false);
+  return OK;
+}
+
+#else /* CONFIG_SENSORS_BMP280_SPI */
 
 /****************************************************************************
  * Name: bmp280_getreg8
@@ -302,6 +418,8 @@ static int bmp280_putreg8(FAR struct bmp280_dev_s *priv, uint8_t regaddr,
   return ret;
 }
 
+#endif /* CONFIG_SENSORS_BMP280_SPI */
+
 /****************************************************************************
  * Name: bmp280_checkid
  *
@@ -320,7 +438,8 @@ static int bmp280_checkid(FAR struct bmp280_dev_s *priv)
   up_mdelay(1);
   sninfo("devid: 0x%02x\n", devid);
 
-  if (devid != (uint16_t) DEVID)
+  priv->bme280 = devid == DEVID_BME280;
+  if (devid != DEVID && devid != DEVID_BME280)
     {
       /* ID is not Correct */
 
@@ -405,6 +524,7 @@ static int bmp280_set_standby(FAR struct bmp280_dev_s *priv, uint8_t value)
 static int bmp280_initialize(FAR struct bmp280_dev_s *priv)
 {
   uint8_t buf[24];
+  uint8_t hum[7];
   int ret;
 
   /* Get calibration data. */
@@ -429,6 +549,28 @@ static int bmp280_initialize(FAR struct bmp280_dev_s *priv)
   priv->calib.p8 = (int16_t) buf[21] << 8 | buf[20];
   priv->calib.p9 = (int16_t) buf[23] << 8 | buf[22];
 
+  if (priv->bme280)
+    {
+      ret = bmp280_getregs(priv, BME280_DIG_H1, &priv->calib.h1, 1);
+      if (ret >= 0)
+        {
+          ret = bmp280_getregs(priv, BME280_DIG_H2_LSB, hum, 7);
+        }
+
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      /* H4 and H5 have 12 bits and share a byte */
+
+      priv->calib.h2 = (int16_t)(hum[1] << 8 | hum[0]);
+      priv->calib.h3 = hum[2];
+      priv->calib.h4 = (int8_t)hum[3] * 16 + (hum[4] & 0x0f);
+      priv->calib.h5 = (int8_t)hum[5] * 16 + (hum[4] >> 4);
+      priv->calib.h6 = (int8_t)hum[6];
+    }
+
   sninfo("T1 = %u\n", priv->calib.t1);
   sninfo("T2 = %d\n", priv->calib.t2);
   sninfo("T3 = %d\n", priv->calib.t3);
@@ -446,6 +588,13 @@ static int bmp280_initialize(FAR struct bmp280_dev_s *priv)
   /* Set power mode to sleep */
 
   bmp280_putreg8(priv, BMP280_CTRL_MEAS, BMP280_SLEEP_MODE);
+
+  /* This takes effect with the next write to BMP280_CTRL_MEAS */
+
+  if (priv->bme280)
+    {
+      bmp280_putreg8(priv, BME280_CTRL_HUM, BME280_OSH_X1);
+    }
 
   /* Set stand-by time to 0.5 ms, no IIR filter */
 
@@ -546,6 +695,57 @@ static uint32_t bmp280_compensate_press(FAR struct bmp280_dev_s *priv,
 }
 
 /****************************************************************************
+ * Name: bmp280_compensate_humi
+ *
+ * Description:
+ *   Calculate the relative humidity, after the temperature of the same
+ *   measurement.
+ *
+ * Input Parameters:
+ *   humi - uncompensated value of humidity.
+ *
+ * Returned Value:
+ *   The relative humidity in 1/1024 percent.
+ *
+ ****************************************************************************/
+
+static uint32_t bmp280_compensate_humi(FAR struct bmp280_dev_s *priv,
+                                       int32_t humi)
+{
+  FAR struct bmp280_calib_s *c = &priv->calib;
+  int32_t t = priv->tempfine - 76800;
+  int32_t var2;
+  int64_t var1;  /* Values far above 100 percent don't fit 32 bits */
+
+  var1 = (humi * 16384 - c->h4 * 1048576 - c->h5 * t + 16384) >> 15;
+  var2 = (((t * c->h6) >> 10) * (((t * c->h3) >> 11) + 32768)) >> 10;
+  var2 = ((var2 + 2097152) * c->h2 + 8192) >> 14;
+  var1 *= var2;
+  var1 -= ((((var1 >> 15) * (var1 >> 15)) >> 7) * c->h1) >> 4;
+
+  /* 0 to 100 percent */
+
+  var1 = var1 < 0 ? 0 : var1 > 419430400 ? 419430400 : var1;
+  return var1 >> 12;
+}
+
+/****************************************************************************
+ * Name: bmp280_dev
+ *
+ * Description:
+ *   Get the device from either of its sensors
+ *
+ ****************************************************************************/
+
+static FAR struct bmp280_dev_s *
+bmp280_dev(FAR struct sensor_lowerhalf_s *lower)
+{
+  return lower->type == SENSOR_TYPE_RELATIVE_HUMIDITY ?
+         container_of(lower, struct bmp280_dev_s, humi_lower) :
+         container_of(lower, struct bmp280_dev_s, sensor_lower);
+}
+
+/****************************************************************************
  * Name: bmp280_set_interval
  ****************************************************************************/
 
@@ -553,12 +753,10 @@ static int bmp280_set_interval(FAR struct sensor_lowerhalf_s *lower,
                                FAR struct file *filep,
                                FAR uint32_t *period_us)
 {
-  FAR struct bmp280_dev_s *priv = container_of(lower,
-                                               FAR struct bmp280_dev_s,
-                                               sensor_lower);
+  FAR struct bmp280_dev_s *priv = bmp280_dev(lower);
   int ret = 0;
 
-  uint8_t regval;
+  uint8_t regval = 0;
 
   switch (*period_us)
     {
@@ -582,9 +780,19 @@ static int bmp280_set_interval(FAR struct sensor_lowerhalf_s *lower,
         break;
       case 2000000:
         regval = BMP280_STANDBY_2000_MS;
+        ret = priv->bme280 ? -EINVAL : 0;
         break;
       case 4000000:
         regval = BMP280_STANDBY_4000_MS;
+        ret = priv->bme280 ? -EINVAL : 0;
+        break;
+      case 10000:
+        regval = BME280_STANDBY_10_MS;
+        ret = priv->bme280 ? 0 : -EINVAL;
+        break;
+      case 20000:
+        regval = BME280_STANDBY_20_MS;
+        ret = priv->bme280 ? 0 : -EINVAL;
         break;
       default:
         ret = -EINVAL;
@@ -593,7 +801,9 @@ static int bmp280_set_interval(FAR struct sensor_lowerhalf_s *lower,
 
   if (ret == 0)
     {
+      nxmutex_lock(&priv->lock);
       ret = bmp280_set_standby(priv, regval);
+      nxmutex_unlock(&priv->lock);
     }
 
   return ret;
@@ -622,18 +832,29 @@ static void bmp280_wait_measuring(FAR struct bmp280_dev_s *priv,
 
 /****************************************************************************
  * Name: bmp280_activate
+ *
+ * Description:
+ *   Start or stop one of the sensors.  The device sleeps when both are off.
+ *
  ****************************************************************************/
 
 static int bmp280_activate(FAR struct sensor_lowerhalf_s *lower,
                            FAR struct file *filep,
                            bool enable)
 {
-  FAR struct bmp280_dev_s *priv = container_of(lower,
-                                               FAR struct bmp280_dev_s,
-                                               sensor_lower);
-  int ret;
+  FAR struct bmp280_dev_s *priv = bmp280_dev(lower);
+  FAR bool *on = lower == &priv->humi_lower ? &priv->humi_on :
+                                              &priv->baro_on;
+  bool before = *on;
+  bool wanted;
+  int ret = OK;
 
-  if (enable)
+  nxmutex_lock(&priv->lock);
+
+  *on = enable;
+  wanted = priv->baro_on || priv->humi_on;
+
+  if (wanted && !priv->activated)
     {
       /* Set power mode to normal and standard sampling resolution. */
 
@@ -642,14 +863,15 @@ static int bmp280_activate(FAR struct sensor_lowerhalf_s *lower,
       if (ret >= 0)
         {
           /* Wait for the first conversion (13.3 ms max in standard
-           * resolution per datasheet table 13) so the initial read does
-           * not return power-on reset values (0x80000).
+           * resolution per datasheet table 13, and 2.9 ms more for the
+           * humidity) so the initial read does not return power-on reset
+           * values (0x80000).
            */
 
-          nxsched_usleep(15000);
+          nxsched_usleep(priv->bme280 ? 18000 : 15000);
         }
     }
-  else
+  else if (!wanted && priv->activated)
     {
       /* Set to sleep mode */
 
@@ -658,35 +880,41 @@ static int bmp280_activate(FAR struct sensor_lowerhalf_s *lower,
 
   if (ret >= 0)
     {
-      priv->activated = enable;
+      priv->activated = wanted;
+    }
+  else
+    {
+      *on = before;
     }
 
+  nxmutex_unlock(&priv->lock);
   return ret;
 }
 
 /****************************************************************************
- * Name: bmp280_fetch
+ * Name: bmp280_measure
+ *
+ * Description:
+ *   Read the newest results.  The caller has the lock.
+ *
+ * Input Parameters:
+ *   baro - The pressure and temperature
+ *   humi - The humidity, or NULL
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
  ****************************************************************************/
 
-static int bmp280_fetch(FAR struct sensor_lowerhalf_s *lower,
-                        FAR struct file *filep,
-                        FAR char *buffer, size_t buflen)
+static int bmp280_measure(FAR struct bmp280_dev_s *priv,
+                          FAR struct sensor_baro *baro,
+                          FAR struct sensor_humi *humi)
 {
-  FAR struct bmp280_dev_s *priv = container_of(lower,
-                                               FAR struct bmp280_dev_s,
-                                               sensor_lower);
-
-  uint8_t buf[6];
+  uint8_t buf[8];
   uint32_t press;
   int32_t temp;
   int ret;
   struct timespec ts;
-  struct sensor_baro baro_data;
-
-  if (buflen != sizeof(baro_data))
-    {
-      return -EINVAL;
-    }
 
   if (!priv->activated)
     {
@@ -700,14 +928,16 @@ static int bmp280_fetch(FAR struct sensor_lowerhalf_s *lower,
           return ret;
         }
 
-      /* Wait for ultra low power conversion (6.4 ms max per datasheet) */
+      /* Wait for ultra low power conversion (6.4 ms max per datasheet, or
+       * 9.3 ms with the humidity)
+       */
 
       bmp280_wait_measuring(priv, 7000);
     }
 
-  /* Read pressure & data */
+  /* Read pressure, temperature and humidity */
 
-  ret = bmp280_getregs(priv, BMP280_PRESS_MSB, buf, 6);
+  ret = bmp280_getregs(priv, BMP280_PRESS_MSB, buf, humi != NULL ? 8 : 6);
 
   if (ret < 0)
     {
@@ -724,11 +954,56 @@ static int bmp280_fetch(FAR struct sensor_lowerhalf_s *lower,
 
   clock_systime_timespec(&ts);
 
-  baro_data.timestamp = 1000000ull * ts.tv_sec + ts.tv_nsec / 1000;
-  baro_data.pressure = sensor_data_divi(press, 100);
-  baro_data.temperature = sensor_data_divi(temp, 100);
+  baro->timestamp = 1000000ull * ts.tv_sec + ts.tv_nsec / 1000;
+  baro->pressure = sensor_data_divi(press, 100);
+  baro->temperature = sensor_data_divi(temp, 100);
 
-  memcpy(buffer, &baro_data, sizeof(baro_data));
+  if (humi != NULL)
+    {
+      humi->timestamp = baro->timestamp;
+      humi->humidity = sensor_data_divi(
+        bmp280_compensate_humi(priv, buf[6] << 8 | buf[7]), 1024);
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: bmp280_fetch
+ ****************************************************************************/
+
+static int bmp280_fetch(FAR struct sensor_lowerhalf_s *lower,
+                        FAR struct file *filep,
+                        FAR char *buffer, size_t buflen)
+{
+  FAR struct bmp280_dev_s *priv = bmp280_dev(lower);
+  bool is_humi = lower == &priv->humi_lower;
+  struct sensor_baro baro;
+  struct sensor_humi humi;
+  int ret;
+
+  if (buflen != (is_humi ? sizeof(humi) : sizeof(baro)))
+    {
+      return -EINVAL;
+    }
+
+  nxmutex_lock(&priv->lock);
+  ret = bmp280_measure(priv, &baro, is_humi ? &humi : NULL);
+  nxmutex_unlock(&priv->lock);
+
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (is_humi)
+    {
+      memcpy(buffer, &humi, sizeof(humi));
+    }
+  else
+    {
+      memcpy(buffer, &baro, sizeof(baro));
+    }
 
   return buflen;
 }
@@ -741,19 +1016,25 @@ static int bmp280_fetch(FAR struct sensor_lowerhalf_s *lower,
  * Name: bmp280_register
  *
  * Description:
- *   Register the BMP280 character device
+ *   Register a BMP280 as a barometer, or a BME280 as a barometer and a
+ *   humidity sensor
  *
  * Input Parameters:
- *   devno   - Instance number for driver
- *   i2c     - An instance of the I2C interface to use to communicate with
- *             BMP280
+ *   devno   - Instance number for driver.  On SPI also the number of the
+ *             device, SPIDEV_BAROMETER(devno).
+ *   dev     - An instance of the I2C or SPI interface to use to communicate
+ *             with BMP280
  *
  * Returned Value:
  *   Zero (OK) on success; a negated errno value on failure.
  *
  ****************************************************************************/
 
-int bmp280_register(int devno, FAR struct i2c_master_s *i2c)
+#ifdef CONFIG_SENSORS_BMP280_SPI
+int bmp280_register(int devno, FAR struct spi_dev_s *dev)
+#else
+int bmp280_register(int devno, FAR struct i2c_master_s *dev)
+#endif
 {
   FAR struct bmp280_dev_s *priv;
   int ret;
@@ -767,12 +1048,28 @@ int bmp280_register(int devno, FAR struct i2c_master_s *i2c)
       return -ENOMEM;
     }
 
-  priv->i2c = i2c;
+#ifdef CONFIG_SENSORS_BMP280_SPI
+  priv->spi = dev;
+  priv->devno = devno;
+#else
+  priv->i2c = dev;
   priv->addr = BMP280_ADDR;
   priv->freq = BMP280_FREQ;
+#endif
+
+  nxmutex_init(&priv->lock);
 
   priv->sensor_lower.ops = &g_sensor_ops;
   priv->sensor_lower.type = SENSOR_TYPE_BAROMETER;
+
+  priv->humi_lower.ops = &g_sensor_ops;
+  priv->humi_lower.type = SENSOR_TYPE_RELATIVE_HUMIDITY;
+
+#ifdef CONFIG_SENSORS_BMP280_SPI
+  /* The device takes I2C until it is selected for the first time */
+
+  bmp280_getreg8(priv, BMP280_DEVID);
+#endif
 
   /* Check Device ID */
 
@@ -781,8 +1078,7 @@ int bmp280_register(int devno, FAR struct i2c_master_s *i2c)
   if (ret < 0)
     {
       snerr("Failed to register driver: %d\n", ret);
-      kmm_free(priv);
-      return ret;
+      goto errout;
     }
 
   ret = bmp280_initialize(priv);
@@ -790,22 +1086,38 @@ int bmp280_register(int devno, FAR struct i2c_master_s *i2c)
   if (ret < 0)
     {
       snerr("Failed to initialize physical device bmp280:%d\n", ret);
-      kmm_free(priv);
-      return ret;
+      goto errout;
     }
 
-  /* Register the character driver */
+  /* Register the character drivers */
 
   ret = sensor_register(&priv->sensor_lower, devno);
 
   if (ret < 0)
     {
       snerr("Failed to register driver: %d\n", ret);
-      kmm_free(priv);
+      goto errout;
+    }
+
+  if (priv->bme280)
+    {
+      ret = sensor_register(&priv->humi_lower, devno);
+
+      if (ret < 0)
+        {
+          snerr("Failed to register driver: %d\n", ret);
+          sensor_unregister(&priv->sensor_lower, devno);
+          goto errout;
+        }
     }
 
   sninfo("BMP280 driver loaded successfully!\n");
   return ret;
+
+errout:
+  nxmutex_destroy(&priv->lock);
+  kmm_free(priv);
+  return ret;
 }
 
-#endif
+#endif /* CONFIG_SENSORS_BMP280 */

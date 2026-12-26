@@ -29,7 +29,9 @@
 
 #include <nuttx/config.h>
 
-#if defined(CONFIG_I2C) && (defined(CONFIG_SENSORS_BMP280) || defined(CONFIG_SENSORS_BMP280_SCU))
+#include <stdint.h>
+
+#if defined(CONFIG_SENSORS_BMP280) || defined(CONFIG_SENSORS_BMP280_SCU)
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -48,6 +50,7 @@
  ****************************************************************************/
 
 struct i2c_master_s;
+struct spi_dev_s;
 
 /****************************************************************************
  * Public Function Prototypes
@@ -138,23 +141,29 @@ struct bmp280_meas_s
  * Name: bmp280_register
  *
  * Description:
- *   Register the BMP280 character device
+ *   Register a BMP280 as a barometer, or a BME280 as a barometer and a
+ *   humidity sensor
  *
  * Input Parameters:
- *   devno   - Instance number for driver
- *   i2c     - An instance of the I2C interface to use to communicate with
- *             BMP280
+ *   devno   - Instance number for driver.  On SPI also the number of the
+ *             device, SPIDEV_BAROMETER(devno).
+ *   dev     - An instance of the I2C or SPI interface to use to communicate
+ *             with BMP280
  *
  * Returned Value:
  *   Zero (OK) on success; a negated errno value on failure.
  *
  ****************************************************************************/
 
-int bmp280_register(int devno, FAR struct i2c_master_s *i2c);
+#ifdef CONFIG_SENSORS_BMP280_SPI
+int bmp280_register(int devno, FAR struct spi_dev_s *dev);
+#else
+int bmp280_register(int devno, FAR struct i2c_master_s *dev);
+#endif
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* CONFIG_I2C && CONFIG_SENSORS_BMP280 */
+#endif /* CONFIG_SENSORS_BMP280 || CONFIG_SENSORS_BMP280_SCU */
 #endif /* __INCLUDE_NUTTX_BMP280_H */
