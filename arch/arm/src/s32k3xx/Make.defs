@@ -78,6 +78,10 @@ ifeq ($(CONFIG_S32K3XX_QSPI),y)
 CHIP_CSRCS += s32k3xx_qspi.c
 endif
 
+ifeq ($(CONFIG_S32K3XX_EMIOS_PWM),y)
+CHIP_CSRCS += s32k3xx_emios_pwm.c
+endif
+
 ifeq ($(CONFIG_S32K3XX_SWT0),y)
 CHIP_CSRCS += s32k3xx_swt.c
 endif

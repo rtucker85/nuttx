@@ -383,6 +383,15 @@ config S32K3XX_EMIOS2
 	select S32K3XX_EMIOS
 	depends on S32K3XX_HAVE_EMIOS2
 
+config S32K3XX_EMIOS_PWM
+	bool "eMIOS PWM driver"
+	default n
+	depends on S32K3XX_EMIOS && PWM
+	---help---
+		PWM lower half for the eMIOS.  Each time base is one PWM device
+		with several outputs.  An output can trigger an ADC conversion at
+		a set time before the end of its pulse.
+
 endmenu # eMIOS
 
 config S32K3XX_ENET
