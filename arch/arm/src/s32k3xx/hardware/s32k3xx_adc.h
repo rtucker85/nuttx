@@ -882,12 +882,12 @@
 /* Precision Input n Conversion Data Register (PCDRn) */
 
 #define ADC_PCDR_CDATA_SHIFT              (0)       /* Bits 0-15: Conversion Data (CDATA) */
-#define ADC_PCDR_CDATA_MASK               (0xff << ADC_PCDR_CDATA_SHIFT)
+#define ADC_PCDR_CDATA_MASK               (0xffff << ADC_PCDR_CDATA_SHIFT)
 #define ADC_PCDR_RESULT_SHIFT             (16)      /* Bits 16-17: Conversion Data Type (RESULT) */
 #define ADC_PCDR_RESULT_MASK              (0x03 << ADC_PCDR_RESULT_SHIFT)
-#  define ADC_PCDR_RESULT_NORM            (0x00 << ADC_PCDR_RESULT_MASK) /* Normal Trigger */
-#  define ADC_PCDR_RESULT_INJ             (0x01 << ADC_PCDR_RESULT_MASK) /* Injected Trigger */
-#  define ADC_PCDR_RESULT_BCTU            (0x02 << ADC_PCDR_RESULT_MASK) /* BCTU Trigger */
+#  define ADC_PCDR_RESULT_NORM            (0x00 << ADC_PCDR_RESULT_SHIFT) /* Normal Trigger */
+#  define ADC_PCDR_RESULT_INJ             (0x01 << ADC_PCDR_RESULT_SHIFT) /* Injected Trigger */
+#  define ADC_PCDR_RESULT_BCTU            (0x02 << ADC_PCDR_RESULT_SHIFT) /* BCTU Trigger */
 
 #define ADC_PCDR_OVERW                    (1 << 18) /* Bit 18: Overwrite Status Flag (OVERW) */
 #define ADC_PCDR_VALID                    (1 << 19) /* Bit 19: Conversion Data Available (VALID) */
@@ -896,12 +896,12 @@
 /* Standard Input n Conversion Data Register (ICDRn) */
 
 #define ADC_ICDR_CDATA_SHIFT              (0)       /* Bits 0-15: Conversion Data (CDATA) */
-#define ADC_ICDR_CDATA_MASK               (0xff << ADC_ICDR_CDATA_SHIFT)
+#define ADC_ICDR_CDATA_MASK               (0xffff << ADC_ICDR_CDATA_SHIFT)
 #define ADC_ICDR_RESULT_SHIFT             (16)      /* Bits 16-17: Conversion Data Type (RESULT) */
 #define ADC_ICDR_RESULT_MASK              (0x03 << ADC_ICDR_RESULT_SHIFT)
-#  define ADC_ICDR_RESULT_NORM            (0x00 << ADC_ICDR_RESULT_MASK) /* Normal Trigger */
-#  define ADC_ICDR_RESULT_INJ             (0x01 << ADC_ICDR_RESULT_MASK) /* Injected Trigger */
-#  define ADC_ICDR_RESULT_BCTU            (0x02 << ADC_ICDR_RESULT_MASK) /* BCTU Trigger */
+#  define ADC_ICDR_RESULT_NORM            (0x00 << ADC_ICDR_RESULT_SHIFT) /* Normal Trigger */
+#  define ADC_ICDR_RESULT_INJ             (0x01 << ADC_ICDR_RESULT_SHIFT) /* Injected Trigger */
+#  define ADC_ICDR_RESULT_BCTU            (0x02 << ADC_ICDR_RESULT_SHIFT) /* BCTU Trigger */
 
 #define ADC_ICDR_OVERW                    (1 << 18) /* Bit 18: Overwrite Status Flag (OVERW) */
 #define ADC_ICDR_VALID                    (1 << 19) /* Bit 19: Conversion Data Available (VALID) */
@@ -910,7 +910,7 @@
 /* External Input n Conversion Data Register (ECDRn) */
 
 #define ADC_ECDR_CDATA_SHIFT              (0)       /* Bits 0-15: Conversion Data (CDATA) */
-#define ADC_ECDR_CDATA_MASK               (0xff << ADC_ECDR_CDATA_SHIFT)
+#define ADC_ECDR_CDATA_MASK               (0xffff << ADC_ECDR_CDATA_SHIFT)
 #define ADC_ECDR_RESULT_SHIFT             (16)      /* Bits 16-17: Conversion Data Type (RESULT) */
 #define ADC_ECDR_RESULT_MASK              (0x03 << ADC_ECDR_RESULT_SHIFT)
 #  define ADC_ECDR_RESULT_NORM            (0x00 << ADC_ECDR_RESULT_SHIFT) /* Normal Trigger */
