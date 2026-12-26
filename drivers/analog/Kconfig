@@ -295,6 +295,24 @@ config ADS7046_FREQUENCY
 
 endif # ADC_ADS7046
 
+config ADC_ADS131M02
+	bool "TI ADS131M02 support"
+	default n
+	select SPI
+	select SPI_EXCHANGE
+	---help---
+		Enable driver support for the Texas Instruments ADS131M02, a 24-bit
+		ADC that samples two differential channels at the same time.
+
+if ADC_ADS131M02
+
+config ADS131M02_FREQUENCY
+	int "TI ADS131M02 SPI frequency"
+	default 8000000
+	range 100000 25000000
+
+endif # ADC_ADS131M02
+
 config ADC_ADS1115
 	bool "ADS1115 support"
 	default n

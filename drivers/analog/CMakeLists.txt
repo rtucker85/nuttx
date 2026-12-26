@@ -131,6 +131,10 @@ if(CONFIG_ADC)
   if(CONFIG_ADC_ADS7046)
     list(APPEND SRCS ads7046.c)
   endif()
+
+  if(CONFIG_ADC_ADS131M02)
+    list(APPEND SRCS ads131m02.c)
+  endif()
 endif()
 
 if(CONFIG_LMP92001)

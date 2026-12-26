@@ -180,6 +180,11 @@
 #define AN_RZV2H_FIRST    (AN_RM57_FIRST + AN_RM57_NCMDS)
 #define AN_RZV2H_NCMDS    1
 
+/* See include/nuttx/analog/ads131m02.h */
+
+#define AN_ADS131M02_FIRST (AN_RZV2H_FIRST + AN_RZV2H_NCMDS)
+#define AN_ADS131M02_NCMDS 2
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
