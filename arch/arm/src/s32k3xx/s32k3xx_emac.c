@@ -2413,7 +2413,13 @@ static int s32k3xx_ioctl(struct net_driver_s *dev, int cmd,
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
 #if defined(CLAUSE45)
-          if (MII_MSR == req->reg_num)
+          if (mdio_phy_id_is_c45(req->phy_id))
+            {
+              ret = s32k3xx_readmmd(priv, mdio_phy_id_prtad(req->phy_id),
+                                    mdio_phy_id_devad(req->phy_id),
+                                    req->reg_num, &req->val_out);
+            }
+          else if (MII_MSR == req->reg_num)
             {
               ret = s32k3xx_writemmd(priv, priv->phyaddr, MMD30_VEND1,
                                      VEND1_PHY_IRQ_ACK, PHY_IRQ_LINK_EVENT);
@@ -2434,8 +2440,19 @@ static int s32k3xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
-          ret =
-            s32k3xx_writemii(priv, req->phy_id, req->reg_num, req->val_in);
+#if defined(CLAUSE45)
+          if (mdio_phy_id_is_c45(req->phy_id))
+            {
+              ret = s32k3xx_writemmd(priv, mdio_phy_id_prtad(req->phy_id),
+                                     mdio_phy_id_devad(req->phy_id),
+                                     req->reg_num, req->val_in);
+            }
+          else
+#endif
+            {
+              ret = s32k3xx_writemii(priv, req->phy_id, req->reg_num,
+                                     req->val_in);
+            }
         }
         break;
 #endif /* CONFIG_NETDEV_PHY_IOCTL */
