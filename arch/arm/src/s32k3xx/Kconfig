@@ -392,6 +392,14 @@ config S32K3XX_EMIOS2
 	select S32K3XX_EMIOS
 	depends on S32K3XX_HAVE_EMIOS2
 
+config S32K3XX_EMIOS_CAPTURE
+	bool "eMIOS input capture"
+	default n
+	depends on S32K3XX_EMIOS && CAPTURE
+	---help---
+		Measure the period of input signals.  An eMIOS instance can either
+		do this or make PWM.
+
 config S32K3XX_EMIOS_PWM
 	bool "eMIOS PWM driver"
 	default n
