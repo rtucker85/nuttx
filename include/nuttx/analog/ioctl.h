@@ -185,6 +185,11 @@
 #define AN_ADS131M02_FIRST (AN_RZV2H_FIRST + AN_RZV2H_NCMDS)
 #define AN_ADS131M02_NCMDS 2
 
+/* See arch/arm/src/s32k3xx/s32k3xx_adc.h */
+
+#define AN_S32K3XX_FIRST  (AN_ADS131M02_FIRST + AN_ADS131M02_NCMDS)
+#define AN_S32K3XX_NCMDS  1
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/

@@ -33,6 +33,7 @@
 #include <stdint.h>
 
 #include <nuttx/analog/adc.h>
+#include <nuttx/analog/ioctl.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -49,6 +50,14 @@
 /* BCTU trigger of an eMIOS channel, 0-22 */
 
 #define S32K3XX_BCTU_EMIOS(emios, ch) ((emios) * 24 + (ch))
+
+/* Synchronous ADC: convert channels now, without their hardware triggers.
+ * The argument has bit n set for the channel at index n of the
+ * configuration.  When it returns, the results are ready for ANIOC_TRIGGER.
+ * A hardware trigger of these channels in the meantime may be lost.
+ */
+
+#define ANIOC_S32K3XX_CONVERT       _ANIOC(AN_S32K3XX_FIRST)
 
 /****************************************************************************
  * Public Types

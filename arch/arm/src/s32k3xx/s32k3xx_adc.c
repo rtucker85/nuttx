@@ -559,6 +559,92 @@ static void s32k3xx_adc_rxint(struct adc_dev_s *dev, bool enable)
 }
 
 /****************************************************************************
+ * Name: s32k3xx_adc_convert
+ *
+ * Description:
+ *   Convert channels of a synchronous ADC with software triggers.
+ *
+ * Input Parameters:
+ *   priv - The ADC
+ *   mask - Bit n for the channel at index n of the configuration
+ *
+ * Returned Value:
+ *   OK on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int s32k3xx_adc_convert(struct s32k3xx_adc_s *priv, uint32_t mask)
+{
+  const struct s32k3xx_adc_config_s *config = priv->config;
+  irqstate_t flags;
+  uint32_t address;
+  uint32_t bit;
+  uint32_t reg;
+  int ret = OK;
+  int i;
+
+  if (!config->synchronous || (mask >> config->nchannels) != 0)
+    {
+      return -EINVAL;
+    }
+
+  for (i = 0; i < config->nchannels; i++)
+    {
+      if ((mask & (1u << i)) == 0)
+        {
+          continue;
+        }
+
+      /* The hardware trigger has to be off, and its conversion over */
+
+      address = S32K3XX_BCTU_TRGCFG(config->channels[i].trigger);
+      modifyreg32(address, BCTU_TRGCFG_TRIGEN | BCTU_TRGCFG_FLAG, 0);
+      if (s32k3xx_adc_wait(address, BCTU_TRGCFG_FLAG, 0) < 0)
+        {
+          mask &= ~(1u << i);
+          ret = -ETIMEDOUT;
+          continue;
+        }
+
+      reg = S32K3XX_BCTU_SFTRGR(config->channels[i].trigger / 32);
+      bit = 1u << (config->channels[i].trigger % 32);
+
+      flags = spin_lock_irqsave(&priv->lock);
+      putreg32(BCTU_WRPROT_ONCE, S32K3XX_BCTU_WRPROT);
+      putreg32(bit, reg);
+      spin_unlock_irqrestore(&priv->lock, flags);
+    }
+
+  for (i = 0; i < config->nchannels; i++)
+    {
+      if ((mask & (1u << i)) != 0)
+        {
+          address = S32K3XX_BCTU_TRGCFG(config->channels[i].trigger);
+          reg = S32K3XX_BCTU_SFTRGR(config->channels[i].trigger / 32);
+          bit = 1u << (config->channels[i].trigger % 32);
+
+          if (s32k3xx_adc_wait(reg, bit, 0) < 0 ||
+              s32k3xx_adc_wait(address, BCTU_TRGCFG_FLAG, 0) < 0)
+            {
+              ret = -ETIMEDOUT;
+            }
+        }
+    }
+
+  /* Reconnect all, also after a failure.  The current of an output that has
+   * lost its trigger would go unseen.
+   */
+
+  for (i = 0; i < config->nchannels; i++)
+    {
+      modifyreg32(S32K3XX_BCTU_TRGCFG(config->channels[i].trigger),
+                  BCTU_TRGCFG_FLAG, BCTU_TRGCFG_TRIGEN);
+    }
+
+  return ret;
+}
+
+/****************************************************************************
  * Name: s32k3xx_adc_ioctl
  *
  * Description:
@@ -566,8 +652,8 @@ static void s32k3xx_adc_rxint(struct adc_dev_s *dev, bool enable)
  *
  * Input Parameters:
  *   dev - The ADC device
- *   cmd - ANIOC_TRIGGER or ANIOC_GET_NCHANNELS
- *   arg - Not used
+ *   cmd - ANIOC_TRIGGER, ANIOC_GET_NCHANNELS or ANIOC_S32K3XX_CONVERT
+ *   arg - The channels for ANIOC_S32K3XX_CONVERT
  *
  * Returned Value:
  *   OK or the number of channels; a negated errno value on failure.
@@ -603,6 +689,10 @@ static int s32k3xx_adc_ioctl(struct adc_dev_s *dev, int cmd,
           }
 
         spin_unlock_irqrestore(&priv->lock, flags);
+        break;
+
+      case ANIOC_S32K3XX_CONVERT:
+        ret = s32k3xx_adc_convert(priv, arg);
         break;
 
       case ANIOC_GET_NCHANNELS:
