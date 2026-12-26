@@ -33,6 +33,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
+#include <arch/barriers.h>
 
 #include "arm_internal.h"
 
@@ -43,6 +44,8 @@
 #include "hardware/s32k3xx_fxosc.h"
 #include "hardware/s32k3xx_sxosc.h"
 #include "hardware/s32k3xx_pll.h"
+#include "hardware/s32k3xx_pmc.h"
+#include "hardware/s32k3xx_pramc.h"
 #include "s32k3xx_pin.h"
 #include "hardware/s32k344_pinmux.h"
 #include "s32k3xx_periphclocks.h"
@@ -570,6 +573,92 @@ static int s32k3xx_pll_peripheral(bool enable)
 }
 
 /****************************************************************************
+ * Name: s32k3xx_waitreg
+ *
+ * Description:
+ *   Wait until the bits in a mask of a register have a value.
+ *
+ * Input Parameters:
+ *   addr  - The register
+ *   mask  - The bits
+ *   value - What they should become
+ *   us    - How long to wait, at least, in microseconds
+ *
+ * Returned Value:
+ *   Zero (OK) is returned a success;  A negated errno value is returned on
+ *   any failure.
+ *
+ ****************************************************************************/
+
+static int s32k3xx_waitreg(uint32_t addr, uint32_t mask, uint32_t value,
+                           uint32_t us)
+{
+  uint32_t i;
+
+  for (i = 0; i <= us; i += 10)
+    {
+      if ((getreg32(addr) & mask) == value)
+        {
+          return OK;
+        }
+
+      up_udelay(10);
+    }
+
+  return -ETIMEDOUT;
+}
+
+/****************************************************************************
+ * Name: s32k3xx_highspeed_prepare
+ *
+ * Description:
+ *   Prepare the chip for a system clock above that of the FIRC.
+ *
+ * Returned Value:
+ *   Zero (OK) is returned a success;  A negated errno value is returned on
+ *   any failure.
+ *
+ ****************************************************************************/
+
+static int s32k3xx_highspeed_prepare(void)
+{
+#ifdef CONFIG_S32K3XX_LAST_MILE
+  int ret;
+
+  /* The core has to run from the last mile regulator, and stay on it.  Out
+   * of reset it may still be on the boot regulator, or return to it.
+   */
+
+  ret = s32k3xx_waitreg(S32K3XX_PMC_LVSC, PMC_LVSC_LVD15S, 0, 100000);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  modifyreg32(S32K3XX_PMC_CONFIG, 0, PMC_CONFIG_LMEN);
+
+  /* At least 1.5 us before the clock changes */
+
+  up_udelay(5);
+#endif
+
+  /* Enable the wait state of the RAM.  Nothing may access the RAM meanwhile:
+   * this runs from flash, with interrupts and DMA off.
+   */
+
+  UP_DSB();
+  putreg32(PRAMC_PRCR1_RESET | PRAMC_PRCR1_FT_DIS, S32K3XX_PRAMC0_PRCR1);
+  UP_DSB();
+#ifndef CONFIG_ARCH_CHIP_S32K314
+  putreg32(PRAMC_PRCR1_RESET | PRAMC_PRCR1_FT_DIS, S32K3XX_PRAMC1_PRCR1);
+  UP_DSB();
+#endif
+  UP_ISB();
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: s32k3xx_pll_config
  *
  * Description:
@@ -588,7 +677,6 @@ static int s32k3xx_pll_config(const struct cgm_pll_config_s *pllcfg)
 {
   uint32_t regval;
   int32_t retval;
-  uint32_t timeout;
 
   /* Enable FXOSC peripheral */
 
@@ -629,6 +717,17 @@ static int s32k3xx_pll_config(const struct cgm_pll_config_s *pllcfg)
       up_udelay(2);
       putreg32(regval | FXOSC_CTRL_OSCON, S32K3XX_FXOSC_CTRL);
     }
+
+#ifndef CONFIG_S32K3XX_FXOSC_BYPASS
+  /* The PLL needs a stable reference.  An external clock is stable. */
+
+  retval = s32k3xx_waitreg(S32K3XX_FXOSC_STAT, FXOSC_STAT_OSC_STAT,
+                           FXOSC_STAT_OSC_STAT_ON, 50000);
+  if (retval < 0)
+    {
+      return retval;
+    }
+#endif
 
   /* Enable PLL peripheral */
 
@@ -693,23 +792,7 @@ static int s32k3xx_pll_config(const struct cgm_pll_config_s *pllcfg)
 
   putreg32(0, S32K3XX_PLL_CR);
 
-  timeout = 1000;
-
-  do
-    {
-      timeout--;
-    }
-  while ((getreg32(S32K3XX_PLL_SR)
-         & PLL_SR_LOCK) == 0);
-
-  if (timeout == 0)
-    {
-      return -ETIMEDOUT;
-    }
-  else
-    {
-      return 0;
-    }
+  return s32k3xx_waitreg(S32K3XX_PLL_SR, PLL_SR_LOCK, PLL_SR_LOCK, 10000);
 }
 
 /****************************************************************************
@@ -729,16 +812,17 @@ static int s32k3xx_pll_config(const struct cgm_pll_config_s *pllcfg)
 
 static int s32k3xx_scs_config(const struct cgm_scs_config_s *scscfg)
 {
+  /* Only select the source.  The transition switches to it after the
+   * dividers have changed, so no clock is ever undivided.
+   */
+
   if (scscfg->scs_source == CGM_SCS_SOURCE_FIRC)
     {
-      putreg32(MC_CGM_MUX_CSC_SELCTL_FIRC
-               | MC_CGM_MUX_CSC_CLK_SW,
-               S32K3XX_MC_CGM_MUX_0_CSC);
+      putreg32(MC_CGM_MUX_CSC_SELCTL_FIRC, S32K3XX_MC_CGM_MUX_0_CSC);
     }
   else if (scscfg->scs_source == CGM_SCS_SOURCE_PLL_PHI0)
     {
-      putreg32(MC_CGM_MUX_CSC_SELCTL_PLL_PHI0_CLK
-               | MC_CGM_MUX_CSC_CLK_SW,
+      putreg32(MC_CGM_MUX_CSC_SELCTL_PLL_PHI0_CLK,
                S32K3XX_MC_CGM_MUX_0_CSC);
     }
 
@@ -992,6 +1076,11 @@ static int s32k3xx_cgm_config(const struct cgm_config_s *cgmcfg)
   /* Transition to FIRC */
 
   ret = s32k3xx_mux_0_clocktransition();
+
+  if (ret >= 0)
+    {
+      ret = s32k3xx_highspeed_prepare();
+    }
 
   if (ret >= 0)
     {

@@ -20,14 +20,14 @@
  *
  ****************************************************************************/
 
-/* Copyright 2022 NXP */
-
 #ifndef __ARCH_ARM_SRC_S32K3XX_HARDWARE_S32K3XX_PRAMC_H
 #define __ARCH_ARM_SRC_S32K3XX_HARDWARE_S32K3XX_PRAMC_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
+
+#include <nuttx/config.h>
 
 #include <hardware/s32k3xx_memorymap.h>
 
@@ -37,21 +37,19 @@
 
 /* PRAMC Register Offsets ***************************************************/
 
-#define S32K3XX_PRAMC_PRCR1_OFFSET (0x00) /* Platform RAM Configuration Register 1 (PRCR1) */
+#define S32K3XX_PRAMC_PRCR1_OFFSET (0x00) /* Platform RAM Configuration 1 (PRCR1) */
 
 /* PRAMC Register Addresses *************************************************/
 
 #define S32K3XX_PRAMC0_PRCR1       (S32K3XX_PRAMC0_BASE + S32K3XX_PRAMC_PRCR1_OFFSET)
-
 #define S32K3XX_PRAMC1_PRCR1       (S32K3XX_PRAMC1_BASE + S32K3XX_PRAMC_PRCR1_OFFSET)
 
 /* PRAMC Register Bitfield Definitions **************************************/
 
-/* Platform RAM Configuration Register 1 (PRCR1) */
+/* Platform RAM Configuration 1 (PRCR1) */
 
-#define PRAMC_FT_DIS               (1 << 0)  /* Bit 0: Flow-through disabled (FT_DIS) */
-                                             /* Bits 1-5: Reserved */
-#define PRAMC_P0_BO_DIS            (1 << 6)  /* Bit 6: Port 0 read burst optimization disable (P0_BO_DIS) */
-                                             /* Bit 7-31: Reserved */
+#define PRAMC_PRCR1_FT_DIS         (1 << 0)  /* Bit 0: Flow-through disabled: one wait state (FT_DIS) */
+#define PRAMC_PRCR1_P0_BO_DIS      (1 << 6)  /* Bit 6: Port p0 read burst optimization disable (P0_BO_DIS) */
+#define PRAMC_PRCR1_RESET          (1 << 8)  /* Value after reset */
 
 #endif /* __ARCH_ARM_SRC_S32K3XX_HARDWARE_S32K3XX_PRAMC_H */

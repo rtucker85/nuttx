@@ -1064,6 +1064,17 @@ config S32K3XX_FXOSC_BYPASS
 		external clock source, such as an oscillator module, connected to
 		the EXTAL pin.  Leave this off for a board with a crystal.
 
+config S32K3XX_LAST_MILE
+	bool "External 1.5 V supply on V15"
+	default n
+	---help---
+		The board has a 1.5 V supply on V15.  Enable the last mile regulator,
+		which makes the core voltage from it, before the clock goes up.  The
+		reference manual demands this for a system clock from the PLL.
+
+		Leave this off if V15 comes from a transistor that the chip controls
+		(VRC_CTRL): that is not supported yet.
+
 config S32K3XX_SWT_DISABLE
 	bool "Disable software watchdog timer on reset"
 	default y
