@@ -82,6 +82,10 @@ ifeq ($(CONFIG_S32K3XX_ADC),y)
 CHIP_CSRCS += s32k3xx_adc.c
 endif
 
+ifeq ($(CONFIG_S32K3XX_TEMPSENSE),y)
+CHIP_CSRCS += s32k3xx_tempsense.c
+endif
+
 ifeq ($(CONFIG_S32K3XX_EMIOS_CAPTURE),y)
 CHIP_CSRCS += s32k3xx_emios_capture.c
 endif

@@ -374,6 +374,13 @@ config S32K3XX_ADC
 		hardware through the Body Cross-triggering Unit (BCTU), for
 		example at a set point in a PWM pulse.
 
+config S32K3XX_TEMPSENSE
+	bool "Die temperature sensor"
+	default n
+	---help---
+		The sensor's voltage is read with an ADC, on channel 49.  This
+		converts it to a temperature.
+
 menu "eMIOS"
 
 config S32K3XX_EMIOS0
