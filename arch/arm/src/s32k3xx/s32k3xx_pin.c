@@ -172,17 +172,20 @@ int s32k3xx_pinconfig(uint32_t cfgset)
       regval |= SIUL2_MSCR_OBE;
     }
 
-  /* Write to the corresponding MSCR for this pin */
-
-  putreg32(regval, S32K3XX_SIUL2_MSCR((port << 5) + pin));
-
-  /* For GPIO outputs: Set the initial value */
+  /* For GPIO outputs: Set the initial value.  This must come before the
+   * output buffer is enabled, or the pin drives the previous value for a
+   * moment.
+   */
 
   if ((output_mode == _PIN_MODE_GPIO) &&
      ((cfgset & _PIN_OUTPUT_BUFFER_MASK) == PIN_OUTPUT_BUFFERENA))
     {
       s32k3xx_gpiowrite(cfgset, ((cfgset & GPIO_OUTPUT_ONE) != 0));
     }
+
+  /* Write to the corresponding MSCR for this pin */
+
+  putreg32(regval, S32K3XX_SIUL2_MSCR((port << 5) + pin));
 
   return OK;
 }
