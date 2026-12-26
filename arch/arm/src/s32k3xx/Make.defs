@@ -102,6 +102,14 @@ ifeq ($(CONFIG_S32K3XX_PROGMEM),y)
 CHIP_CSRCS += s32k3xx_progmem.c
 endif
 
+ifeq ($(CONFIG_S32K3XX_FMU),y)
+CHIP_CSRCS += s32k3xx_fmu.c
+endif
+
+ifeq ($(CONFIG_S32K3XX_CODEFLASH),y)
+CHIP_CSRCS += s32k3xx_codeflash.c
+endif
+
 ifeq ($(CONFIG_BUILD_PROTECTED),y)
 CHIP_CSRCS += s32k3xx_userspace.c
 endif

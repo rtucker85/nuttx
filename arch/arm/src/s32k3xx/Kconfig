@@ -666,10 +666,25 @@ config S32K3XX_FS26
 		Engineering development purpose only, not for use in production.
 		Please refer to the FS26 Datasheet.
 
+config S32K3XX_FMU
+	bool
+	default n
+
+config S32K3XX_CODEFLASH
+	bool "Code flash as an MTD device"
+	default n
+	select S32K3XX_FMU
+	select MTD
+	---help---
+		Lets a board make a part of the code flash an MTD device, for
+		example for a boot loader.  Code can't run from a flash block (1 MB)
+		while it is written.
+
 config S32K3XX_PROGMEM
 	bool "PROGMEM"
 	default n
 	select ARCH_HAVE_PROGMEM
+	select S32K3XX_FMU
 	---help---
 		Use the Data Flash data memory as a
 		Memory-Technology-Device (MTD).

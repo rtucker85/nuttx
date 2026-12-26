@@ -35,9 +35,9 @@
 #include <sys/param.h>
 
 #include "hardware/s32k3xx_pflash.h"
-#include "hardware/s32k3xx_xrdc.h"
 
 #include "s32k3xx_config.h"
+#include "s32k3xx_fmu.h"
 #include "s32k3xx_progmem.h"
 #include "arm_internal.h"
 
@@ -54,87 +54,6 @@
 #if CONFIG_S32K3XX_PROGMEM_SIZE % 8 != 0
 # error Progmem must be a multiple of 8
 #endif
-
-/****************************************************************************
- * Private Functions
- ****************************************************************************/
-
-uint32_t get_sector(uint32_t address)
-{
-  DEBUGASSERT(((address >= S32K3XX_PROGMEM_START_ADDR) &&
-      (address <= S32K3XX_PROGMEM_END_ADDR)));
-
-  /* The address is from the data sectors */
-
-  return ((address - (uint32_t)S32K3XX_PROGMEM_START_ADDR) /
-              S32K3XX_PROGMEM_SECTOR_SIZE);
-}
-
-void data_sector_lock(uint32_t sector, uint32_t lock)
-{
-  uint32_t regval;
-  regval = getreg32(S32K3XX_PFLASH_PFCBLK4_SPELOCK);
-
-  if (lock)
-    {
-      regval |= (1 << sector);
-    }
-  else
-    {
-      regval &= ~(1 << sector);
-    }
-
-  putreg32(regval, S32K3XX_PFLASH_PFCBLK4_SPELOCK);
-}
-
-uint32_t execute_flash_sequence(uint32_t mask)
-{
-  uint32_t regval;
-  uint32_t status;
-
-  /* Set Mask bit */
-
-  regval = getreg32(S32K3XX_FMU_MCR);
-  regval |= mask;
-  putreg32(regval, S32K3XX_FMU_MCR);
-
-  /* Set EHV bit to start program operation */
-
-  regval |= FMU_MCR_EHV_MASK;
-  putreg32(regval, S32K3XX_FMU_MCR);
-
-  /* Wait for MCRS Done */
-
-  do
-    {
-      regval = getreg32(S32K3XX_FMU_MCRS);
-    }
-  while ((regval & FMU_MCRS_DONE_MASK) != FMU_MCRS_DONE_MASK);
-
-  regval = getreg32(S32K3XX_FMU_MCR);
-  regval &= ~FMU_MCR_EHV_MASK;
-  putreg32(regval, S32K3XX_FMU_MCR);
-
-  status = getreg32(S32K3XX_FMU_MCRS);
-
-  regval &= ~mask;
-  putreg32(regval, S32K3XX_FMU_MCR);
-
-  return status;
-}
-
-void execute_init_sequence(uint32_t addr)
-{
-  uint8_t domain_id = getreg8(S32K3XX_XRDC_HWCFG1);
-
-  do
-    {
-      putreg32(addr, S32K3XX_PFLASH_PFCPGM_PEADR_L);
-    }
-  while (FMU_MCR_PEID(getreg32(S32K3XX_FMU_MCR)) != domain_id);
-
-  putreg32((FMU_MCRS_PES_SHIFT | FMU_MCRS_PEP_SHIFT), S32K3XX_FMU_MCRS);
-}
 
 /****************************************************************************
  * Public Functions
@@ -264,22 +183,16 @@ size_t up_progmem_getaddress(size_t page)
 
 ssize_t up_progmem_eraseblock(size_t block)
 {
-  uint32_t dest;
+  int ret;
 
-  dest = (block * S32K3XX_PROGMEM_BLOCK_SECTOR_SIZE +
-          S32K3XX_PROGMEM_START_ADDR);
+  if (block >= S32K3XX_PROGMEM_SECTOR_COUNT)
+    {
+      return -EFAULT;
+    }
 
-  data_sector_lock(get_sector(dest), 0);
-
-  execute_init_sequence(dest);
-
-  putreg32(0x0, S32K3XX_FMU_PD(0));
-
-  execute_flash_sequence(FMU_MCR_ERS_MASK);
-
-  putreg32(0xffffffff, S32K3XX_FMU_PD(0));
-
-  return (ssize_t)S32K3XX_PROGMEM_BLOCK_SECTOR_SIZE;
+  ret = s32k3xx_fmu_erase(S32K3XX_PROGMEM_START_ADDR +
+                          block * S32K3XX_PROGMEM_BLOCK_SECTOR_SIZE);
+  return ret < 0 ? ret : S32K3XX_PROGMEM_BLOCK_SECTOR_SIZE;
 }
 
 /****************************************************************************
@@ -356,59 +269,41 @@ ssize_t up_progmem_ispageerased(size_t page)
 
 ssize_t up_progmem_write(size_t addr, const void *buf, size_t count)
 {
-  uint32_t i;
-  uint32_t dest;
-  uint32_t offset;
-  uint32_t *p_offset = 0;
-  uint32_t *p_src;
-  size_t words_to_write;
+  const uint8_t *src = buf;
+  size_t left = count;
+  size_t n;
+  int ret;
 
-  if (count % S32K3XX_PROGMEM_DFLASH_WRITE_UNIT_SIZE != 0)
+  /* Address with or without flash offset */
+
+  addr = addr % S32K3XX_PROGMEM_START_ADDR;
+
+  if (count % S32K3XX_PROGMEM_DFLASH_WRITE_UNIT_SIZE != 0 ||
+      addr % S32K3XX_PROGMEM_DFLASH_WRITE_UNIT_SIZE != 0)
     {
       return -EINVAL;
     }
 
-  /* Address with or without flash offset */
-
-  addr = ((addr % S32K3XX_PROGMEM_START_ADDR) + S32K3XX_PROGMEM_START_ADDR);
-
-  offset = addr % S32K3XX_PROGMEM_WRITE_SIZE;
-  dest = addr - offset;
-  words_to_write = ((count + offset) / 4);
-
-  if (offset > 0)
+  if (addr > S32K3XX_PROGMEM_BLOCK_SIZE ||
+      count > S32K3XX_PROGMEM_BLOCK_SIZE - addr)
     {
-      p_offset = (uint32_t *)(dest);
+      return -EFAULT;
     }
 
-  p_src = (uint32_t *)(buf);
-
-  data_sector_lock(get_sector(dest), 0);
-
-  while (words_to_write > 0)
+  while (left > 0)
     {
-      /* Destination address */
+      n = MIN(left, S32K3XX_PROGMEM_WRITE_SIZE -
+                    addr % S32K3XX_PROGMEM_WRITE_SIZE);
 
-      execute_init_sequence(dest);
-
-      for (i = 0; i < MIN(32, words_to_write); i++)
+      ret = s32k3xx_fmu_program(S32K3XX_PROGMEM_START_ADDR + addr, src, n);
+      if (ret < 0)
         {
-          if (offset > 0)
-            {
-              putreg32(*p_offset++, S32K3XX_FMU_PD(i));
-              offset = offset - 4;
-            }
-          else
-            {
-              putreg32(*p_src++, S32K3XX_FMU_PD(i));
-            }
-
-          dest += 4;
+          return ret;
         }
 
-      words_to_write = words_to_write - i;
-
-      execute_flash_sequence(FMU_MCR_PGM_MASK);
+      addr += n;
+      src  += n;
+      left -= n;
     }
 
   return count;

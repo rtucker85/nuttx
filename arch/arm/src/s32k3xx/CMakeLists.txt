@@ -106,6 +106,14 @@ if(CONFIG_S32K3XX_PROGMEM)
   list(APPEND SRCS s32k3xx_progmem.c)
 endif()
 
+if(CONFIG_S32K3XX_FMU)
+  list(APPEND SRCS s32k3xx_fmu.c)
+endif()
+
+if(CONFIG_S32K3XX_CODEFLASH)
+  list(APPEND SRCS s32k3xx_codeflash.c)
+endif()
+
 if(CONFIG_BUILD_PROTECTED)
   list(APPEND SRCS s32k3xx_userspace.c)
 endif()
