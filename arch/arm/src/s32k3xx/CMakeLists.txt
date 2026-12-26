@@ -82,6 +82,10 @@ if(CONFIG_S32K3XX_QSPI)
   list(APPEND SRCS s32k3xx_qspi.c)
 endif()
 
+if(CONFIG_S32K3XX_ADC)
+  list(APPEND SRCS s32k3xx_adc.c)
+endif()
+
 if(CONFIG_S32K3XX_EMIOS_PWM)
   list(APPEND SRCS s32k3xx_emios_pwm.c)
 endif()

@@ -365,6 +365,15 @@ config S32K3XX_EDMA
 	---help---
 		Support DMA
 
+config S32K3XX_ADC
+	bool "ADC"
+	default n
+	depends on ADC
+	---help---
+		Driver for the SAR ADCs.  Conversions start by software, or by
+		hardware through the Body Cross-triggering Unit (BCTU), for
+		example at a set point in a PWM pulse.
+
 menu "eMIOS"
 
 config S32K3XX_EMIOS0
