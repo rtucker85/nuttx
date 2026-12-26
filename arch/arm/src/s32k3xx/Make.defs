@@ -33,7 +33,7 @@ CHIP_ASRCS += startup.S
 CHIP_CSRCS  = s32k3xx_irq.c s32k3xx_clrpend.c s32k3xx_flashboot.c
 CHIP_CSRCS += s32k3xx_start.c s32k3xx_lowputc.c s32k3xx_clockconfig.c
 CHIP_CSRCS += s32k3xx_periphclocks.c s32k3xx_pin.c s32k3xx_pingpio.c
-CHIP_CSRCS += s32k3xx_idle.c s32k3xx_allocateheap.c
+CHIP_CSRCS += s32k3xx_idle.c s32k3xx_allocateheap.c s32k3xx_resetcause.c
 
 # Configuration-dependent S32K3 files
 
@@ -76,6 +76,10 @@ endif
 
 ifeq ($(CONFIG_S32K3XX_QSPI),y)
 CHIP_CSRCS += s32k3xx_qspi.c
+endif
+
+ifeq ($(CONFIG_S32K3XX_SWT0),y)
+CHIP_CSRCS += s32k3xx_swt.c
 endif
 
 ifeq ($(CONFIG_S32K3XX_PROGMEM),y)

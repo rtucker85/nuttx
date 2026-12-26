@@ -36,7 +36,8 @@ list(
   s32k3xx_pin.c
   s32k3xx_pingpio.c
   s32k3xx_idle.c
-  s32k3xx_allocateheap.c)
+  s32k3xx_allocateheap.c
+  s32k3xx_resetcause.c)
 
 # Configuration-dependent S32K3 files
 
@@ -79,6 +80,10 @@ endif()
 
 if(CONFIG_S32K3XX_QSPI)
   list(APPEND SRCS s32k3xx_qspi.c)
+endif()
+
+if(CONFIG_S32K3XX_SWT0)
+  list(APPEND SRCS s32k3xx_swt.c)
 endif()
 
 if(CONFIG_S32K3XX_PROGMEM)

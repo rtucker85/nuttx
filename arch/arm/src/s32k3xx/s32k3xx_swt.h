@@ -93,6 +93,24 @@ extern "C"
  * Public Function Prototypes
  ****************************************************************************/
 
+/****************************************************************************
+ * Name: s32k3xx_swt_initialize
+ *
+ * Description:
+ *   Register software watchdog 0.  It is not started.
+ *
+ * Input Parameters:
+ *   devpath - The path of the new device, such as "/dev/watchdog0"
+ *
+ * Returned Value:
+ *   OK on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_S32K3XX_SWT0
+int s32k3xx_swt_initialize(const char *devpath);
+#endif
+
 #if defined(__cplusplus)
 }
 #endif

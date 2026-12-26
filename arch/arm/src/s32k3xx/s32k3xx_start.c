@@ -48,6 +48,7 @@
 #include "hardware/s32k3xx_mc_me.h"
 #include "s32k3xx_clockconfig.h"
 #include "s32k3xx_lowputc.h"
+#include "s32k3xx_resetcause.h"
 #include "s32k3xx_serial.h"
 #include "s32k3xx_swt.h"
 #include "s32k3xx_start.h"
@@ -254,6 +255,10 @@ void s32k3xx_start(void)
   s32k3xx_earlyserialinit();
 #endif
   showprogress('E');
+
+#ifdef CONFIG_BOARDCTL_RESET_CAUSE
+  s32k3xx_resetcause_initialize();
+#endif
 
 #ifdef CONFIG_S32K3XX_PROGMEM
   s32k3xx_progmem_init();

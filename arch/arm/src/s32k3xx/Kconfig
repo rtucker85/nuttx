@@ -612,6 +612,19 @@ config S32K3XX_RTC
 	bool "RTC"
 	default n
 
+config S32K3XX_SWT0
+	bool "Software watchdog 0"
+	default n
+	select WATCHDOG
+	---help---
+		Driver for software watchdog 0.  It counts on the slow internal
+		oscillator, so a failure of the clock tree cannot stop it.
+
+config S32K3XX_SWT_DEBUG_FREEZE
+	bool "Stop the watchdog while a debugger halts the core"
+	default y
+	depends on S32K3XX_SWT0
+
 config S32K3XX_FS26
 	bool "FS26 SBC Disable watchdog"
 	default n
