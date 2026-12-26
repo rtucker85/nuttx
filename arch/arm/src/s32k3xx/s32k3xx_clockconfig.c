@@ -679,6 +679,7 @@ static int s32k3xx_pll_config(const struct cgm_pll_config_s *pllcfg)
 {
   uint32_t regval;
   int32_t retval;
+  int tries;
 
   /* Enable FXOSC peripheral */
 
@@ -721,7 +722,7 @@ static int s32k3xx_pll_config(const struct cgm_pll_config_s *pllcfg)
     }
 
 #ifndef CONFIG_S32K3XX_FXOSC_BYPASS
-  /* The PLL needs a stable reference.  An external clock is stable. */
+  /* The PLL needs a stable reference */
 
   retval = s32k3xx_waitreg(S32K3XX_FXOSC_STAT, FXOSC_STAT_OSC_STAT,
                            FXOSC_STAT_OSC_STAT_ON, 50000);
@@ -790,11 +791,28 @@ static int s32k3xx_pll_config(const struct cgm_pll_config_s *pllcfg)
                | PLL_ODIV_DE), S32K3XX_PLL_ODIV1);
     }
 
-  /* enable PLL */
+  /* Enable the PLL.  Nothing tells when an external clock is stable, and it
+   * may start late, so try again from the start if the PLL does not lock.
+   */
 
-  putreg32(0, S32K3XX_PLL_CR);
+  for (tries = 0; tries < 20; tries++)
+    {
+      putreg32(PLL_CR_PLLPD, S32K3XX_PLL_CR);
 
-  return s32k3xx_waitreg(S32K3XX_PLL_SR, PLL_SR_LOCK, PLL_SR_LOCK, 10000);
+      /* It has to stay off for 5 us */
+
+      up_udelay(10);
+      putreg32(0, S32K3XX_PLL_CR);
+
+      retval = s32k3xx_waitreg(S32K3XX_PLL_SR, PLL_SR_LOCK, PLL_SR_LOCK,
+                               5000);
+      if (retval >= 0)
+        {
+          break;
+        }
+    }
+
+  return retval;
 }
 
 /****************************************************************************
