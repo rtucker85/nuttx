@@ -599,24 +599,36 @@ static int s32k3xx_pll_config(const struct cgm_pll_config_s *pllcfg)
       return retval;
     }
 
-  /* Enable FXOSC */
+  /* Select the FXOSC's mode while it is off, then enable it */
 
   regval = getreg32(S32K3XX_FXOSC_CTRL);
 
-  regval &= ~(FXOSC_CTRL_OSC_BYP);
-
-  /* FIXME make EOCV and GM_SEL configurable */
-
-  regval |= (FXOSC_CTRL_COMP_EN | FXOSC_CTRL_EOCV(157) |
-             FXOSC_CTRL_GM_SEL_0_7016X | FXOSC_CTRL_OSCON);
+  regval &= ~(FXOSC_CTRL_OSC_BYP | FXOSC_CTRL_COMP_EN |
+              FXOSC_CTRL_EOCV_MASK | FXOSC_CTRL_GM_SEL_MASK |
+              FXOSC_CTRL_OSCON);
 
 #ifdef CONFIG_S32K3XX_FXOSC_BYPASS
-  /* An external clock drives EXTAL: bypass the crystal oscillator */
+  /* An external clock drives EXTAL: bypass the crystal oscillator.  This
+   * needs its comparator and its amplifier off as well.
+   */
 
-  regval |= FXOSC_CTRL_OSC_BYP;
+  regval |= FXOSC_CTRL_OSC_BYP | FXOSC_CTRL_COMP_DIS | FXOSC_CTRL_GM_SEL_0X;
+#else
+  /* FIXME make EOCV and GM_SEL configurable */
+
+  regval |= FXOSC_CTRL_COMP_EN | FXOSC_CTRL_EOCV(157) |
+            FXOSC_CTRL_GM_SEL_0_7016X;
 #endif
 
-  putreg32(regval, S32K3XX_FXOSC_CTRL);
+  if (getreg32(S32K3XX_FXOSC_CTRL) != (regval | FXOSC_CTRL_OSCON))
+    {
+      putreg32(regval, S32K3XX_FXOSC_CTRL);
+
+      /* It has to stay off for 2 us */
+
+      up_udelay(2);
+      putreg32(regval | FXOSC_CTRL_OSCON, S32K3XX_FXOSC_CTRL);
+    }
 
   /* Enable PLL peripheral */
 
