@@ -1805,13 +1805,16 @@ static int  s32k3xx_lpspi_exchange(struct spi_dev_s *dev,
   s32k3xx_lpspi_modifyreg32(priv, S32K3XX_LPSPI_DER_OFFSET,
                             0, LPSPI_DER_TDDE | LPSPI_DER_RDDE);
 
-  /* Then wait for each to complete */
+  /* Then wait for each to complete.  The last word is received after the
+   * last one was handed over for sending.  Without waiting for it, the
+   * receive channel is still active when the next transfer is set up.
+   */
 
-  ret = spi_dmatxwait(priv);
+  ret = spi_dmarxwait(priv);
 
-  if (ret < 0)
+  if (ret >= 0)
     {
-      ret = spi_dmarxwait(priv);
+      ret = spi_dmatxwait(priv);
     }
 
   /* Reset any status */
