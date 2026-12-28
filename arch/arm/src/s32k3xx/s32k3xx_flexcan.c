@@ -1670,8 +1670,9 @@ static int s32k3xx_txavail(struct net_driver_s *dev)
 static int s32k3xx_ioctl(struct net_driver_s *dev, int cmd,
                          unsigned long arg)
 {
+#ifdef CONFIG_NETDEV_CAN_IOCTL
   struct s32k3xx_driver_s *priv = (struct s32k3xx_driver_s *)dev->d_private;
-
+#endif
   int ret;
 
   switch (cmd)

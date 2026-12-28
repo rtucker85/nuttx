@@ -1538,7 +1538,6 @@ static void s32k3xx_freeframe(struct s32k3xx_driver_s *priv)
 {
   struct eth_desc_s *txdesc;
   uint32_t des3_tmp;
-  int i;
 
   ninfo("txhead: %p txtail: %p inflight: %d\n",
         priv->txhead, priv->txtail, priv->inflight);
@@ -1555,7 +1554,7 @@ static void s32k3xx_freeframe(struct s32k3xx_driver_s *priv)
       up_invalidate_dcache((uintptr_t)txdesc,
                            (uintptr_t)txdesc + sizeof(struct eth_desc_s));
 
-      for (i = 0; (txdesc->des3 & EMAC_TDES3_OWN_MASK) == 0; i++)
+      while ((txdesc->des3 & EMAC_TDES3_OWN_MASK) == 0)
         {
           /* There should be a buffer assigned to all in-flight
            * TX descriptors.
@@ -2277,7 +2276,6 @@ static uint32_t s32k3xx_enet_hash_index(const uint8_t *mac)
 #ifdef CONFIG_NET_MCASTGROUP
 static int s32k3xx_addmac(struct net_driver_s *dev, const uint8_t *mac)
 {
-  uint32_t crc;
   uint32_t hashindex;
   uint32_t temp;
   uint32_t registeraddress;
@@ -2325,7 +2323,6 @@ static int s32k3xx_addmac(struct net_driver_s *dev, const uint8_t *mac)
 #ifdef CONFIG_NET_MCASTGROUP
 static int s32k3xx_rmmac(struct net_driver_s *dev, const uint8_t *mac)
 {
-  uint32_t crc;
   uint32_t hashindex;
   uint32_t temp;
   uint32_t registeraddress;
