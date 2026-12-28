@@ -1069,8 +1069,7 @@ static uint32_t s32k3xx_lpspi_setfrequency(struct spi_dev_s *dev,
       priv->frequency = frequency;
       priv->actual = best_frequency;
 
-      regval = 0x0;
-
+      regval  = LPSPI_CCR_SCKDIV(best_scaler);
       regval |= s32k3xx_lpspi_set_delays(priv, 1000000000 / best_frequency,
                                     LPSPI_PCS_TO_SCK);
       regval |= s32k3xx_lpspi_set_delays(priv, 1000000000 / best_frequency,
@@ -1078,11 +1077,11 @@ static uint32_t s32k3xx_lpspi_setfrequency(struct spi_dev_s *dev,
       regval |= s32k3xx_lpspi_set_delays(priv, 1000000000 / best_frequency,
                                     LPSPI_BETWEEN_TRANSFER);
 
-      /* Write the best values in the CCR register */
+      /* Write the best values in the CCR register, all in one write: DBT and
+       * SCKDIV always read as zero, and any 32-bit write sets them.
+       */
 
-      s32k3xx_lpspi_modifyreg32(priv, S32K3XX_LPSPI_CCR_OFFSET,
-                                LPSPI_CCR_SCKDIV_MASK,
-                                LPSPI_CCR_SCKDIV(best_scaler));
+      s32k3xx_lpspi_putreg32(priv, S32K3XX_LPSPI_CCR_OFFSET, regval);
 
       /* Re-enable LPSPI if it was enabled previously */
 
