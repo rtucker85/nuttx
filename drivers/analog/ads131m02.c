@@ -315,7 +315,8 @@ static int ads131m02_verify(FAR struct ads131m02_dev_s *priv, int first,
  * Name: ads131m02_configure
  *
  * Description:
- *   Write all settings and check that they have arrived.
+ *   Write all settings and check that they have arrived.  An input that has
+ *   not would give results of the wrong signal.
  *
  * Input Parameters:
  *   priv - The converter
@@ -358,14 +359,16 @@ static int ads131m02_configure(FAR struct ads131m02_dev_s *priv)
                              ADS131M02_REG_CH1_CFG, 1);
       tx[1] = priv->input[ch];
       ret = ads131m02_command(priv, tx, 2);
-    }
+      if (ret == OK)
+        {
+          /* With the next register, the offset calibration.  It is not used
+           * and stays zero.
+           */
 
-  /* Take the response to the last command, so that the next is a status */
-
-  if (ret == OK)
-    {
-      tx[0] = ADS131M02_NULL;
-      ret = ads131m02_command(priv, tx, 1);
+          tx[2] = 0;
+          ret = ads131m02_verify(priv, ch == 0 ? ADS131M02_REG_CH0_CFG :
+                                 ADS131M02_REG_CH1_CFG, &tx[1], 2);
+        }
     }
 
   priv->ready = ret == OK;
