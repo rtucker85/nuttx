@@ -342,6 +342,17 @@ int up_rtc_initialize(void)
 
   rtc_dumpregs("On reset");
 
+  /* The RTC is in the backup domain, and a reset does not reach it.  If the
+   * reset came during up_rtc_settime(), the update request is still there
+   * and holds the RTC stopped: withdraw it, so that the RTC counts on.
+   */
+
+  if ((getreg32(SAM_RTC_CR) & (RTC_CR_UPDTIM | RTC_CR_UPDCAL)) != 0)
+    {
+      modifyreg32(SAM_RTC_CR, RTC_CR_UPDTIM | RTC_CR_UPDCAL, 0);
+      putreg32(RTC_SCCR_ACKCLR, SAM_RTC_SCCR);
+    }
+
   /* No clocking setup need be performed. The Real-time Clock is continuously
    * clocked at 32768 Hz (SCLK). The Power Management Controller has no
    * effect on RTC behavior.
