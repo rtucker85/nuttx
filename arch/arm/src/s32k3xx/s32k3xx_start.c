@@ -47,6 +47,7 @@
 #include "hardware/s32k3xx_mcm.h"
 #include "hardware/s32k3xx_mc_me.h"
 #include "s32k3xx_clockconfig.h"
+#include "s32k3xx_fccu.h"
 #include "s32k3xx_lowputc.h"
 #include "s32k3xx_resetcause.h"
 #include "s32k3xx_serial.h"
@@ -255,6 +256,12 @@ void s32k3xx_start(void)
   s32k3xx_earlyserialinit();
 #endif
   showprogress('E');
+
+#ifdef CONFIG_S32K3XX_FCCU
+  /* It needs the reset flags, which are cleared next */
+
+  s32k3xx_fccu_initialize();
+#endif
 
 #ifdef CONFIG_BOARDCTL_RESET_CAUSE
   s32k3xx_resetcause_initialize();

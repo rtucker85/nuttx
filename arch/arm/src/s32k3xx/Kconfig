@@ -658,6 +658,27 @@ config S32K3XX_SWT_DEBUG_FREEZE
 	default y
 	depends on S32K3XX_SWT0
 
+config S32K3XX_FCCU
+	bool "Faults of the cores (FCCU)"
+	default n
+	---help---
+		Note at start-up whether there was a lockup of a core or, on parts
+		with lockstep cores, a difference between them.  The hardware always
+		compares the cores, but by default nothing happens if they differ.
+
+config S32K3XX_FCCU_RESET
+	bool "Reset when the cores differ or lock up"
+	default n
+	depends on S32K3XX_FCCU
+	---help---
+		Let the Fault Collection and Control Unit reset the chip about 10 us
+		after a lockstep or lockup fault.  If the fault is still there after
+		this functional reset, a destructive one follows.
+
+		Core registers have no defined value after a power-on.  The first
+		code that runs, which may be a boot loader, has to initialize all of
+		them, or the cores can differ without a fault.
+
 config S32K3XX_FS26
 	bool "FS26 SBC Disable watchdog"
 	default n

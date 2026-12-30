@@ -102,6 +102,10 @@ if(CONFIG_S32K3XX_SWT0)
   list(APPEND SRCS s32k3xx_swt.c)
 endif()
 
+if(CONFIG_S32K3XX_FCCU)
+  list(APPEND SRCS s32k3xx_fccu.c)
+endif()
+
 if(CONFIG_S32K3XX_PROGMEM)
   list(APPEND SRCS s32k3xx_progmem.c)
 endif()
