@@ -65,6 +65,18 @@
 #  endif
 #endif
 
+#ifdef CONFIG_S32K3XX_RAM_NOEXEC
+#  define RASR_RAM_XN   MPU_RASR_XN
+#else
+#  define RASR_RAM_XN   0
+#endif
+
+#ifdef CONFIG_S32K3XX_NULL_GUARD
+#  define RASR_ITCM_AP  (MPU_RASR_AP_NONO | MPU_RASR_XN)
+#else
+#  define RASR_ITCM_AP  (MPU_RASR_AP_RWRW | RASR_RAM_XN)
+#endif
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -153,8 +165,8 @@ void s32k3xx_mpuinitialize(void)
                      RASR_C_VALUE      | /* Cacheable          */
                      RASR_B_VALUE      | /* Bufferable
                                           * Not Shareable      */
-                     MPU_RASR_AP_RWRW);  /* P:RW   U:RW
-                                          * Instruction access */
+                     RASR_RAM_XN       | /* Instruction access? */
+                     MPU_RASR_AP_RWRW);  /* P:RW   U:RW */
 
   mpu_configure_region((uintptr_t)ITCM_BASE_ADDR,
                      ITCM_END_ADDR - ITCM_BASE_ADDR,
@@ -162,8 +174,7 @@ void s32k3xx_mpuinitialize(void)
                      RASR_C_VALUE      | /* Cacheable          */
                      RASR_B_VALUE      | /* Bufferable
                                           * Not Shareable      */
-                     MPU_RASR_AP_RWRW);  /* P:RW   U:RW
-                                          * Instruction access */
+                     RASR_ITCM_AP);      /* Address 0: maybe no access */
 
   mpu_configure_region((uintptr_t)DTCM_BASE_ADDR,
                      DTCM_END_ADDR - DTCM_BASE_ADDR,
@@ -171,16 +182,16 @@ void s32k3xx_mpuinitialize(void)
                      RASR_C_VALUE      | /* Cacheable          */
                      RASR_B_VALUE      | /* Bufferable
                                           * Not Shareable      */
-                     MPU_RASR_AP_RWRW);  /* P:RW   U:RW
-                                          * Instruction access */
+                     RASR_RAM_XN       | /* Instruction access? */
+                     MPU_RASR_AP_RWRW);  /* P:RW   U:RW */
 
   mpu_configure_region(0x40000000, 3 * 2048 * 1024,
                      MPU_RASR_TEX_DEV  | /* Device
                                           * Not Cacheable
                                           * Not Bufferable
                                           * Not Shareable      */
-                     MPU_RASR_AP_RWRW);  /* P:RW   U:RW
-                                          * Instruction access */
+                     RASR_RAM_XN       | /* Instruction access? */
+                     MPU_RASR_AP_RWRW);  /* P:RW   U:RW */
 
 #ifdef CONFIG_BUILD_PROTECTED
   /* Configure user flash and SRAM space */

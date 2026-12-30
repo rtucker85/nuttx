@@ -658,6 +658,23 @@ config S32K3XX_SWT_DEBUG_FREEZE
 	default y
 	depends on S32K3XX_SWT0
 
+config S32K3XX_NULL_GUARD
+	bool "Fault on accesses through null pointers"
+	default n
+	depends on ARM_MPU && BUILD_FLAT
+	---help---
+		The ITCM is at address 0, so that by default reads and writes
+		through a null pointer succeed.  This denies all access to the
+		ITCM, which can then not be used for anything.
+
+config S32K3XX_RAM_NOEXEC
+	bool "Fault on code in RAM"
+	default n
+	depends on ARM_MPU && BUILD_FLAT && !ARCH_RAMFUNCS
+	---help---
+		Deny instruction fetches from the SRAM, the TCMs and the
+		peripherals.  Do not use this with modules that are loaded into RAM.
+
 config S32K3XX_FCCU
 	bool "Faults of the cores (FCCU)"
 	default n
