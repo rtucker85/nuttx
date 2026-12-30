@@ -22,6 +22,8 @@
 
 /* Copyright 2022 NXP */
 
+#include <nuttx/config.h>
+
     .syntax unified
     .arch armv7-m
 	.text
@@ -37,6 +39,35 @@ __start:
     mov   r5, #0
     mov   r6, #0
     mov   r7, #0
+    mov   r8, #0
+    mov   r9, #0
+    mov   r10, #0
+    mov   r11, #0
+    mov   r12, #0
+    mov   lr, r0
+    msr   psp, r0
+
+#ifdef CONFIG_ARCH_FPU
+    /* All registers, as cores in lockstep must not differ in any that gets
+     * saved.  arm_fpuconfig() sets up the FPU later, and wants it disabled.
+     */
+
+    .fpu  fpv5-d16
+    ldr   r1, =0xe000ed88    /* CPACR */
+    ldr   r2, [r1]
+    orr   r3, r2, #(0xf << 20)
+    str   r3, [r1]
+    dsb
+    isb
+    .irp  n, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+    vmov  d\n, r0, r0
+    .endr
+    vmsr  fpscr, r0
+    str   r2, [r1]
+    msr   control, r0
+    dsb
+    isb
+#endif
 
     /* Initialize SRAM ECC */
     ldr r1, =SRAM_BASE_ADDR
